@@ -15,7 +15,7 @@
 
 cd GitHub/Text-to-Breasonings/
 
-swipl --stack-limit=54G
+swipl --stack-limit=$(sh ~/GitHub/Text-to-Breasonings/stack_limit.sh 54)
 
 ['text_to_breasonings.pl'].
 N=u,M=u,texttobr2(N,"file.txt",u,M,[auto,on]). % or off to enter breasonings (stop here before running rest).
@@ -30,7 +30,7 @@ halt.
 
 cd ../Algorithm-Writer-with-Lists/
 
-swipl --stack-limit=54G
+swipl --stack-limit=$(sh ~/GitHub/Text-to-Breasonings/stack_limit.sh 54)
 ['grammar_logic_to_alg.pl'].
 ['../Text-to-Breasonings/text_to_breasonings.pl'],
 FileName2="./gl2a.txt",

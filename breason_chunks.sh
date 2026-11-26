@@ -43,17 +43,19 @@ echo "Chunks created in $CHUNK_DIR/"
 CHUNK_LIST="$CHUNK_DIR/chunk_list.txt"
 ls "$CHUNK_DIR"/*.txt > "$CHUNK_LIST"
 
-echo "Launching parallel breasoning..."
+STACK_LIMIT=$(sh "$(dirname "$0")/stack_limit.sh" 54)
+export STACK_LIMIT
+echo "Launching parallel breasoning (stack limit $STACK_LIMIT)..."
 
 if command -v parallel >/dev/null 2>&1; then
     echo "Using GNU parallel..."
     parallel -j 100% \
-      'swipl --stack-limit=54G -g "['"'"'text_to_breasonings.pl'"'"'],N=u,M=u,texttobr2(N,\"{}\",u,M,[auto,on]),N=u,M=u,texttobr(N,\"{}\",u,M)" -t halt' \
+      'swipl --stack-limit=$STACK_LIMIT -g "['"'"'text_to_breasonings.pl'"'"'],N=u,M=u,texttobr2(N,\"{}\",u,M,[auto,on]),N=u,M=u,texttobr(N,\"{}\",u,M)" -t halt' \
       :::: "$CHUNK_LIST"
 else
     echo "GNU parallel not found. Using xargs -P 4..."
     cat "$CHUNK_LIST" | xargs -P 4 -I {} sh -c \
-      'swipl --stack-limit=54G -g "['"'"'text_to_breasonings.pl'"'"'],N=u,M=u,texttobr2(N,\"{}\",u,M,[auto,on]),N=u,M=u,texttobr(N,\"{}\",u,M)" -t halt'
+      'swipl --stack-limit=$STACK_LIMIT -g "['"'"'text_to_breasonings.pl'"'"'],N=u,M=u,texttobr2(N,\"{}\",u,M,[auto,on]),N=u,M=u,texttobr(N,\"{}\",u,M)" -t halt'
 fi
 
 echo "Combining breasoned files into $OUTFILE..."

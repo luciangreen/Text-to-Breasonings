@@ -2,6 +2,8 @@
 
 # Text-to-Breasonings Documentation
 
+*About the claims below:* they describe the author's beliefs and practice of breasoning, from his own experience. They have not been tested in controlled studies, and running the programs cannot test them. The programs themselves look up the x, y and z dimensions of each word or character of a text. See the <a href="Disclaimer.txt">Disclaimer</a>.
+
 * Text-to-Breasonings (T2B) is a set of algorithms that allow breasoning out (in this case, the computer thinks of the x, y and z dimensions of) objects to help earn high distinctions, support but not conceive healthy children, earn jobs, sell products, produce quantum energy and gravity, project simulations, read objects, create quantum computers, prevent headaches and perform spiritual surgery, replicate or vaporise items such as spiritual food or supplements, <a href="https://github.com/luciangreen/mindreader">read minds, display spiritual screens</a>, <a href="https://github.com/luciangreen/Time_Machine">time travel or become immortal</a>.  T2B automates breasoning, where breasoning prevents possible health problems of other methods (see Disclaimer). In addition to breasoning out 16,000 algorithms and 16,000 (word) breasonings, one can activate some of these technologies by understanding each step of 250 algorithms. This ability is possible with <a href="https://github.com/luciangreen/Philosophy/">Spec to Algorithm</a>.
 
 * TextToBreasonings can (1) breason out words over a local machine and a Virtual Private Server (a server that you can use as central, which has environmental advantages) (VPS) host, (2) breason out characters over a local machine or (3) breason out words, breathsonings (judgement adjectives and adverbs), rooms, parts of rooms, directions in rooms, objects to prepare for action and objects to finish an action over a local machine.
@@ -105,7 +107,9 @@ halt.
 
 * In Shell:
 `cd Text-to-Breasonings`
-`swipl --stack-limit=54G`
+`swipl --stack-limit=$(sh stack_limit.sh 54)`
+
+* `stack_limit.sh 54` prints 54G, or three quarters of your computer's memory if that is less, so that Prolog stops with an error instead of using all memory. The build scripts (such as `big_medit2.sh`) use it too. To choose your own limit, set `T2B_STACK_LIMIT`, for example `export T2B_STACK_LIMIT=64G`.
 
 * (1) To breason out words over a local machine and a VPS host in the SWI-Prolog environment, enter:
 `['../listprologinterpreter/listprolog'].`
