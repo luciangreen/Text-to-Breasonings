@@ -1,0 +1,613 @@
+%% big_pedagogy1.pl - shows the breasonings and high distinctions needed each hour, and
+%% runs bc12.sh with multiple ("quantum") breasonings indicated on each event.
+%% Author: Lucian Green, with Claude (Opus 5.6)
+%%
+%%   swipl big_pedagogy1.pl          prompt, with the status printed on every hour
+%%   swipl big_pedagogy1.pl watch    no prompt, 24 hours a day
+%%   swipl big_pedagogy1.pl day      print today's 24 hours and stop
+%%   swipl big_pedagogy1.pl tally    count the dictionary words in the books and phil again
+%%
+%% Instructions: https://github.com/luciangreen/Time_Machine/blob/main/big_pedagogy1.md
+%% Dictionaries, schedule, tests and proof: big_pedagogy1/
+
+:- set_prolog_flag(encoding, utf8).
+:- use_module(library(readutil)).
+:- use_module(library(process)).
+:- initialization(main, main).
+
+%% ======== 1. Calculations: no files, clock or printing. Proved in big_pedagogy1/PROOF.md
+
+%% An event is ev(Day,From,To,N,Item,Per)
+%%   Day  = every ; weekday(1..7) ; date(Y,M,D)       (1 is Monday)
+%%   From, To = minutes after midnight, or none
+%%   Per  = once ; hour ; day ; week
+
+%% run(+Question,-Answer): the entry point that big_pedagogy1/io.pl tests.
+
+run(time(S), T)              :- time_text(S, T0), !, T = T0.
+run(show_time(T), S)         :- show_time(T, S).
+run(parse(S), E)             :- ( parse_event(S, E0) -> E = E0 ; E = not_understood ).
+run(text(E), S)              :- event_text(E, S).
+run(share(Total, Slots), L)  :- shares(Total, Slots, L).
+run(hours(E, Count, WD), L)  :- event_hours(E, Count, WD, L).
+run(due(E, WD), L)           :- due_minutes(E, WD, L).
+run(rows(S), R)              :- rows(S, R).
+run(count(Item, Counts), C)  :- ( find_count(Item, Counts, _, C0) -> C = C0 ; C = none ).
+run(line(N, Item, C), S)     :- line(N, Item, C, S).
+run(shells(Item, Pairs), L)  :- shells(Item, Pairs, L).
+run(tally(S, Dict), L)       :- words(S, Ws), tally(Ws, Dict, L).
+
+%% ---- Times: "1 PM", "1:30 PM", "1pm", "13:00"
+
+time_text(S, T) :- tokens(S, Ts), phrase(time(T), Ts).
+
+time(T) --> [A, P], { memberchk(P, ["am","pm"]), clock12(A, P, T) }.
+time(T) --> [A], { string_concat(B, P, A), memberchk(P, ["am","pm"]), clock12(B, P, T) }.
+time(T) --> [A], { split_string(A, ":", "", [HS, MS]), string_length(MS, 2),
+                   whole(HS, H), whole(MS, M), H < 24, M < 60, T is H*60+M }.
+
+clock12(S, P, T) :-
+    split_string(S, ":", "", Parts),
+    (   Parts = [HS] -> M = 0
+    ;   Parts = [HS, MS], string_length(MS, 2), whole(MS, M), M < 60
+    ),
+    whole(HS, H), H >= 1, H =< 12,
+    ( P == "pm" -> Add = 720 ; Add = 0 ),
+    T is (H mod 12)*60 + M + Add.
+
+show_time(T, S) :-
+    H0 is T // 60, M is T mod 60,
+    ( H0 >= 12 -> P = "PM" ; P = "AM" ),
+    H1 is H0 mod 12, ( H1 =:= 0 -> H = 12 ; H = H1 ),
+    (   M =:= 0 -> format(string(S), "~w ~w", [H, P])
+    ;   format(string(S), "~w:~|~`0t~d~2+ ~w", [H, M, P])
+    ).
+
+%% ---- Schedule lines: [day] [time [to time]] [number] item [per hour/day/week]
+
+parse_event(S, E) :- tokens(S, Ts), phrase(event(E), Ts), sensible(E), !.
+
+event(ev(Day, From, To, N, Item, Per)) -->
+    day(Day), times(From, To), [NS], { whole(NS, N) },
+    rest(Ws), per(Per), { Ws = [_|_], atomic_list_concat(Ws, ' ', Item) }.
+
+day(weekday(D)) --> [W], { weekday(D, Name), ( W == Name ; sub_string(Name, 0, 3, _, W) ) }, !.
+day(date(Y, M, D)) --> [A], { split_string(A, "/", "", [DS, MS, YS]),
+    whole(DS, D), whole(MS, M), whole(YS, Y0), ( Y0 < 100 -> Y is 2000+Y0 ; Y = Y0 ),
+    M >= 1, M =< 12, days_in(Y, M, Last), D >= 1, D =< Last }, !.
+day(every) --> ( ["every", "day"] ; ["daily"] ), !.
+day(every) --> [].
+
+times(F, T) --> time(F), ["to"], time(T), !.
+times(F, none) --> time(F), !.
+times(none, none) --> [].
+
+rest([W|Ws]) --> [W], rest(Ws).
+rest([]) --> [].
+
+per(P) --> ["per", W], { member(P, [hour, day, week]), atom_string(P, W) }.
+per(once) --> [].
+
+sensible(ev(Day, From, To, N, Item, Per)) :-
+    N >= 1,
+    sub_atom(Item, 0, 1, _, First), char_type(First, alpha),
+    atomic_list_concat([W|_], ' ', Item), \+ memberchk(W, [am, pm]),
+    \+ sub_atom(Item, _, _, _, ' per '),
+    ( Per == week -> Day == every, From == none ; true ),
+    ( To == none -> true ; From =\= To ).
+
+event_text(ev(Day, From, To, N, Item, Per), S) :-
+    day_words(Day, D),
+    ( From == none -> F = [] ; show_time(From, FS), F = [FS] ),
+    ( To == none -> T = [] ; show_time(To, TS), T = ["to", TS] ),
+    ( Per == once -> P = [] ; P = ["per", Per] ),
+    append([D, F, T, [N, Item], P], Ws),
+    atomic_list_concat(Ws, ' ', A), atom_string(A, S).
+
+day_words(every, []).
+day_words(weekday(D), [Name]) :- weekday(D, L), string_code(1, L, C0), C is C0-32,
+    sub_string(L, 1, _, 0, R), string_codes(CS, [C]), string_concat(CS, R, Name).
+day_words(date(Y, M, D), [S]) :- format(string(S), "~w/~w/~w", [D, M, Y]).
+
+weekday(1, "monday").   weekday(2, "tuesday"). weekday(3, "wednesday").
+weekday(4, "thursday"). weekday(5, "friday").  weekday(6, "saturday").
+weekday(7, "sunday").
+
+days_in(Y, 2, D) :- !,
+    ( ( Y mod 4 =:= 0, Y mod 100 =\= 0 ; Y mod 400 =:= 0 ) -> D = 29 ; D = 28 ).
+days_in(_, M, D) :- ( memberchk(M, [4,6,9,11]) -> D = 30 ; D = 31 ).
+
+tokens(S0, Ts) :-
+    string_lower(S0, S), split_string(S, " \t\r\n", " \t\r\n", T0), exclude(==(""), T0, Ts).
+
+whole(S, N) :- string_codes(S, Cs), Cs = [_|_], forall(member(C, Cs), between(0'0, 0'9, C)),
+    number_codes(N, Cs).
+
+%% ---- Sharing a total over hours. The shares always add up to the total.
+
+share(Total, Slots, I, S) :- S is Total*(I+1)//Slots - Total*I//Slots.
+
+shares(Total, Slots, L) :-
+    Last is Slots-1, numlist(0, Last, Is), maplist(share(Total, Slots), Is, L).
+
+%% event_hours(+Event,+Count,+Weekday,-L): L is the breasonings needed in each
+%% of the 24 hours of a day. (event_today/2 decides whether the event is on that day.)
+
+event_hours(ev(_, From, To, N, _, Per), Count, WD, L) :-
+    Total is N*Count, numlist(0, 23, Hs),
+    maplist(event_hour(Per, From, To, Total, WD), Hs, L).
+
+event_hour(week, _, _, Total, WD, H, S) :- !, I is (WD-1)*24+H, share(Total, 168, I, S).
+event_hour(Per, From, To, Total, _, H, S) :-
+    window(From, To, Start, Len), I is (H-Start) mod 24,
+    (   I >= Len -> S = 0
+    ;   Per == hour -> S = Total
+    ;   share(Total, Len, I, S)
+    ).
+
+window(none, _, 0, 24) :- !.
+window(From, none, Start, 1) :- !, Start is From//60.
+window(From, To, Start, Len) :-
+    Start is From//60, Minutes is (To-From) mod 1440,
+    Len is min(24, (From mod 60 + Minutes + 59)//60).
+
+%% due_minutes(+Event,+Weekday,-Minutes): when bc12.sh is run for an event on its day.
+%% At its time; or 12 AM without a time (Monday for per week); or in every hour for per hour.
+
+due_minutes(ev(_, _, _, _, _, week), WD, L) :- !, ( WD =:= 1 -> L = [0] ; L = [] ).
+due_minutes(ev(_, From, To, _, _, Per), _, L) :-
+    window(From, To, Start, Len), ( From == none -> First = 0 ; First = From ),
+    (   Per == hour, Len > 1
+    ->  Last is Len-1, numlist(1, Last, Is), maplist(later_hour(Start), Is, L0), sort([First|L0], L)
+    ;   L = [First]
+    ).
+later_hour(Start, I, T) :- T is ((Start+I) mod 24)*60.
+
+event_today(ev(every, _, _, _, _, _), _, _).
+event_today(ev(weekday(D), _, _, _, _, _), _, D).
+event_today(ev(date(Y, M, D), _, _, _, _, _), date(Y, M, D), _).
+
+%% ---- Dictionaries: [[meditation,16000],[sales,80]]
+%% Same shape as brdict1.txt. Words need no quotes and may contain spaces.
+%% 200*80 may be written in place of 16000.
+
+rows(S, Rows) :-
+    split_string(S, "[", "", Parts),
+    findall(Row, ( member(P, Parts), row(P, Row) ), Rows).
+
+row(P, Row) :-
+    once(sub_string(P, B, 1, _, "]")), B > 0, sub_string(P, 0, B, _, In),
+    split_string(In, ",", " \t\r\n'\"", Fs), maplist(field, Fs, Row).
+
+field(S, V) :- string_code(1, S, C), between(0'0, 0'9, C), product(S, V), !.
+field(S, V) :- atom_string(V, S).
+
+product(S, V) :- split_string(S, "*", " ", Fs), maplist(plain_number, Fs, Ns), foldl(times_, Ns, 1, V).
+times_(X, Y, Z) :- Z is Y*X.
+plain_number(S, N) :- string_codes(S, Cs), Cs = [_|_],
+    forall(member(C, Cs), ( between(0'0, 0'9, C) ; C == 0'. )),
+    catch(number_codes(N, Cs), _, fail).
+
+%% find_count(+Item,+Counts,-Name,-Count): "sale" finds sales, "bots" finds bot.
+
+find_count(Item, Counts, Name, C) :- same_word(Item, Name), memberchk([Name, C0], Counts), !, C = C0.
+
+same_word(W, W).
+same_word(W, V) :- atom_concat(W, s, V).
+same_word(W, V) :- atom_concat(V, s, W), V \== ''.
+
+%% ---- Text for the screen. One high distinction is 80 breasonings.
+
+line(N, Item, C, S) :-
+    B is N*C, hd(B, H), format(string(S), "~w ~w = ~D breasonings = ~w", [N, Item, B, H]).
+
+hd(B, "under 0.1 HD") :- B > 0, B < 8, !.
+hd(B, S) :-
+    T is B*10//80,
+    (   T mod 10 =:= 0 -> W is T//10, format(string(S), "~D HD", [W])
+    ;   W is T//10, F is T mod 10, format(string(S), "~D.~w HD", [W, F])
+    ).
+
+%% ---- Shells: shell 0 is the item, shell 1 is what it needs, and so on.
+%% Pairs = [[item,needed],...]. Each item appears once, in its nearest shell.
+
+shells(Item, Pairs, [[Item]|Rest]) :- shells([Item], Pairs, [Item], Rest).
+
+shells(Now, Pairs, Seen, Out) :-
+    findall(B, ( member(A, Now), member([A, B], Pairs), \+ memberchk(B, Seen) ), Bs),
+    list_to_set(Bs, Next),
+    (   Next == [] -> Out = []
+    ;   append(Next, Seen, Seen1), Out = [Next|Rest], shells(Next, Pairs, Seen1, Rest)
+    ).
+
+%% ---- Counting dictionary words in text
+
+words(S0, Ws) :-
+    string_lower(S0, S), string_codes(S, Cs), letters(Cs, [], Ws).
+
+letters([], Acc, Ws) :- word(Acc, [], Ws).
+letters([C|Cs], Acc, Ws) :-
+    (   code_type(C, alpha), C =\= 0'_ -> letters(Cs, [C|Acc], Ws)
+    ;   word(Acc, Ws1, Ws), letters(Cs, [], Ws1)
+    ).
+word([], Ws, Ws) :- !.
+word(Acc, Ws, [W|Ws]) :- reverse(Acc, Cs), atom_codes(W, Cs).
+
+tally(Ws, Dict, L) :-
+    sort(Dict, D), msort(Ws, Sorted), runs(Sorted, Runs),
+    findall([W, N], ( member(W-N, Runs), ord_memberchk(W, D) ), L).
+
+runs([], []).
+runs([W|Ws], [W-N|Rs]) :- run_of(Ws, W, 1, N, Ws1), runs(Ws1, Rs).
+run_of([W|Ws], W, N0, N, Rest) :- !, N1 is N0+1, run_of(Ws, W, N1, N, Rest).
+run_of(Ws, _, N, N, Ws).
+
+%% ======== 2. Files
+
+:- dynamic home/1, word_tally/2.
+:- prolog_load_context(directory, D), retractall(home(_)), assertz(home(D)).
+
+path(Rel, Path) :- home(H), atomic_list_concat([H, '/', Rel], Path).
+
+read_text(Path, S) :-
+    exists_file(Path), !,
+    setup_call_cleanup(open(Path, read, In, [encoding(utf8)]), read_string(In, _, S), close(In)).
+read_text(_, "").
+
+write_text(Rel, Mode, Goal) :-
+    path(Rel, Path), file_directory_name(Path, Dir), make_directory_path(Dir),
+    setup_call_cleanup(open(Path, Mode, Out, [encoding(utf8)]), with_output_to_stream(Out, Goal), close(Out)).
+
+with_output_to_stream(Out, Goal) :- with_output_to(string(S), Goal), write(Out, S).
+
+load_rows(Rel, Rows) :- path(Rel, P), read_text(P, S), rows(S, Rows).
+
+save_rows(Rel, Rows) :-
+    findall(L, ( member(R, Rows), atomic_list_concat(R, ',', A), format(string(L), "[~w]", [A]) ), Ls),
+    atomic_list_concat(Ls, ',\n', Body),
+    write_text(Rel, write, format("[~w]~n", [Body])).
+
+counts(Rows)      :- load_rows('big_pedagogy1/counts.txt', Rows).
+needs(Rows)       :- load_rows('big_pedagogy1/needs.txt', Rows).
+responsible(Rows) :- load_rows('big_pedagogy1/responsible.txt', A), load_rows('big_pedagogy1/private/responsible.txt', B), append(A, B, Rows).
+
+%% The schedule: Good = events, Bad = lines that were not understood.
+
+schedule(Good, Bad) :-
+    path('big_pedagogy1/schedule.txt', P), read_text(P, S), split_string(S, "\n", " \t\r", Ls0),
+    exclude(skip_line, Ls0, Ls),
+    findall(E, ( member(L, Ls), parse_event(L, E) ), Good),
+    exclude(parse_event_ok, Ls, Bad).
+parse_event_ok(L) :- parse_event(L, _).
+skip_line("").
+skip_line(L) :- sub_string(L, 0, 1, _, "#").
+
+add_to_schedule(E) :-
+    event_text(E, T), path('big_pedagogy1/schedule.txt', P), read_text(P, S),
+    ( ( S == "" ; sub_string(S, _, 1, 0, "\n") ) -> Gap = "" ; Gap = "\n" ),
+    write_text('big_pedagogy1/schedule.txt', append, format("~w~w~n", [Gap, T])).
+
+write_schedule(Es) :-
+    write_text('big_pedagogy1/schedule.txt', write, forall(member(E, Es), ( event_text(E, T), writeln(T) ))).
+
+%% Logs: one Prolog fact per line, in big_pedagogy1/private/.
+
+log_fact(Rel, Fact) :- write_text(Rel, append, format("~k.~n", [Fact])).
+
+log_facts(Rel, Facts) :-
+    path(Rel, P),
+    (   exists_file(P)
+    ->  setup_call_cleanup(open(P, read, In, [encoding(utf8)]), read_facts(In, Facts), close(In))
+    ;   Facts = []
+    ).
+read_facts(In, Fs) :-
+    read_term(In, T, []), ( T == end_of_file -> Fs = [] ; Fs = [T|Rest], read_facts(In, Rest) ).
+
+%% saved(Number,date(Y,M,D),Minute,Events): written whenever the schedule has changed.
+
+save_schedule(Date, Min) :-
+    schedule(Es, _), log_facts('big_pedagogy1/private/schedules.log', Saved),
+    (   last(Saved, saved(_, _, _, Es)) -> true
+    ;   length(Saved, N0), N is N0+1, log_fact('big_pedagogy1/private/schedules.log', saved(N, Date, Min, Es))
+    ).
+
+%% The tally made by: swipl big_pedagogy1.pl tally
+
+load_tally :-
+    retractall(word_tally(_, _)),
+    load_rows('big_pedagogy1/tally_books.txt', A), load_rows('big_pedagogy1/private/tally_phil.txt', B),
+    forall(( member([W, N], A) ; member([W, N], B) ), assertz(word_tally(W, N))).
+
+tally_of(W, N) :- findall(X, word_tally(W, X), Xs), sum_list(Xs, N).
+
+%% ======== 3. Status, events and prompt
+
+main(Args) :-
+    maplist([S]>>(set_stream(S, encoding(utf8))), [user_input, user_output]),
+    ( Args = [tally|_] -> tally_main ; status_main(Args) ).
+
+status_main(Args) :-
+    load_tally, now(T), when(T, Date, WD, Min), changed(Date, Min),
+    (   Args = [day|_]   -> print_day(Date, WD)
+    ;   Args = [watch|_] -> status(Date, WD, Min), clock(T)
+    ;   status(Date, WD, Min), help,
+        thread_create(clock(T), _, [detached(true)]), prompt_loop
+    ).
+
+%% ---- Clock: T counts minutes. Minutes missed while asleep are caught up.
+
+now(T) :- get_time(S), T is floor(S/60).
+when(T, date(Y, M, D), WD, Min) :-
+    S is T*60, stamp_date_time(S, date(Y, M, D, H, Mi, _, _, _, _), local),
+    day_of_the_week(date(Y, M, D), WD), Min is H*60+Mi.
+
+clock(T0) :-
+    get_time(S), Wait is 60.05 - (S - 60*floor(S/60)), sleep(Wait), now(T1),
+    From is max(T0+1, T1-1440),
+    forall(between(From, T1, T), catch(minute(T), E, print_message(error, E))),
+    T2 is max(T0, T1), clock(T2).
+
+minute(T) :-
+    with_mutex(files, hour_status(T, Date, Due)),
+    forall(member(Min-ev(_, _, _, N, Item, _), Due),
+           ( show_time(Min, S), format("~N~w: ", [S]), do_event(N, Item, Date, Min) )),
+    flush_output.
+
+hour_status(T, Date, Due) :-
+    when(T, Date, WD, Min), changed(Date, Min),
+    ( Min mod 60 =:= 0 -> nl, status(Date, WD, Min) ; true ),
+    schedule(Es, _),
+    findall(Min-E, ( member(E, Es), event_today(E, Date, WD), due_minutes(E, WD, L), memberchk(Min, L) ), Due).
+
+%% ---- Events: bc12.sh is run once, with multiple ("quantum") breasonings indicated:
+%% all the breasonings of the event, such as 32,000 for 2 meditation.
+
+do_event(N, Item, Date, Min) :-
+    (   item_count(Item, Name, C)
+    ->  print_event(N, Name, C),
+        B is N*C, hd(B, H), flush_output,
+        (   bc12
+        ->  format("  quantum: ~D breasonings = ~w indicated with bc12.sh~n", [B, H]),
+            with_mutex(files, log_fact('big_pedagogy1/private/indicated.log', indicated(Date, Min, N, Name, B)))
+        ;   true
+        )
+    ;   no_count(Item)
+    ).
+
+bc12 :-
+    findall(F, ( member(F, [b1, b2, c1, c2]), path(F, P), \+ exists_file(P) ), Missing),
+    (   Missing \== []
+    ->  writeln("  Not indicated: bc12.sh needs b1, b2, c1 and c2. Make them with ./d-prep.sh"), fail
+    ;   home(H), with_mutex(bc12, bc12_exit(H, Exit)),
+        ( Exit == 0 -> true ; format("  Not indicated: bc12.sh stopped with code ~w~n", [Exit]), fail )
+    ).
+
+%% bc12.sh prints a lot, so its output is not shown. -e stops at the first failure.
+bc12_exit(H, Exit) :-
+    process_create(path(sh), ['-e', 'bc12.sh'], [cwd(H), stdin(null), stdout(null), stderr(null), process(P)]),
+    process_wait(P, exit(Exit)), !.
+bc12_exit(_, killed).
+
+indicated_today(Date, B) :-
+    log_facts('big_pedagogy1/private/indicated.log', Fs),
+    findall(X, member(indicated(Date, _, _, _, X), Fs), Xs), sum_list(Xs, B).
+
+changed(Date, Min) :- save_schedule(Date, Min).
+
+%% ---- What is needed on a day: need(Name,Hours)
+
+item_count(Item, Name, C) :- counts(Cs), find_count(Item, Cs, Name, C), !.
+item_count(Item, Item, C) :- responsible(Rs), member([Item, _, Rel, _], Rs), counts(Cs), find_count(Rel, Cs, _, C), !.
+
+day_needs(Date, WD, Needs) :-
+    schedule(Es, _), log_facts('big_pedagogy1/private/entries.log', Ens),
+    findall(E, ( member(E, Es), event_today(E, Date, WD) ), Planned),
+    findall(Name, ( member(ev(_, _, _, _, I, _), Planned), item_count(I, Name, _) ), Names),
+    responsible(Rs),
+    findall(ev(every, none, none, N, I, day),
+            ( member([I, _, _, N], Rs), N > 0, \+ memberchk(I, Names) ), Usual),
+    findall(ev(Date, M, none, N, I, once), member(entry(Date, M, N, I), Ens), Typed),
+    append([Usual, Planned, Typed], All),
+    findall(Name-Hs, ( member(E, All), E = ev(_, _, _, _, I, _),
+                       item_count(I, Name, C), event_hours(E, C, WD, Hs) ), Ps),
+    findall(Name, member(Name-_, Ps), Ns0), list_to_set(Ns0, Ns),
+    findall(need(Name, Sum), ( member(Name, Ns), findall(H, member(Name-H, Ps), Hss),
+                               foldl(maplist([A,B,X]>>(X is A+B)), Hss, [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], Sum) ), Needs).
+
+%% ---- Printing
+
+status(date(Y, M, D), WD, Min) :-
+    Date = date(Y, M, D), H is Min//60, Top is H*60, show_time(Top, HS), day_words(weekday(WD), [DN]),
+    day_needs(Date, WD, Needs), responsible(Rs),
+    format("~n~w ~w ~w/~w/~w: breasonings needed~n", [HS, DN, D, M, Y]),
+    format("~w~t~30||~t~w~12+~t~w~12+~t~w~12+~t~w~16+~n", ["", "this hour", "today", "today", "in books, phil"]),
+    findall(Cat, member([_, Cat, _, _], Rs), Cs0), append(Cs0, [other], Cs1), list_to_set(Cs1, Cats),
+    forall(member(Cat, Cats), print_category(Cat, H, Needs, Rs)),
+    findall(X-S, ( member(need(_, L), Needs), nth0(H, L, X), sum_list(L, S) ), Ps),
+    pairs_keys_values(Ps, Xs, Ss), sum_list(Xs, HT), sum_list(Ss, DT), hd(DT, HD),
+    format("~w~t~30||~t~D~12+~t~D~12+~t~w~12+~n", ["total", HT, DT, HD]),
+    indicated_today(Date, IB), hd(IB, IH), format("indicated today with bc12.sh: ~D = ~w~n", [IB, IH]),
+    schedule(_, Bad), forall(member(L, Bad), format("Not understood in schedule.txt: ~w~n", [L])),
+    schedule(Es, _), forall(( member(ev(_, _, _, _, I, _), Es), \+ item_count(I, _, _) ), no_count(I)),
+    findall([N, X], ( member(need(N, L), Needs), nth0(H, L, X) ), Row),
+    log_status(status(Date, HS, Row)).
+
+%% each hour is logged once
+log_status(status(Date, HS, Row)) :-
+    ( logged(Date, HS) -> true ; assertz(logged(Date, HS)), log_fact('big_pedagogy1/private/status.log', status(Date, HS, Row)) ).
+:- dynamic logged/2.
+
+print_category(Cat, H, Needs, Rs) :-
+    findall(row(Name, Rel, L), ( member(need(Name, L), Needs), category(Name, Rs, Cat, Rel) ), Rows),
+    (   Rows == [] -> true
+    ;   format("~w~n", [Cat]),
+        forall(member(row(Name, Rel, L), Rows),
+               ( nth0(H, L, X), sum_list(L, S), hd(S, HD), books(Name, B),
+                 ( memberchk(Rel, [me, '']) -> Label = Name ; format(atom(Label), "~w (my ~w)", [Name, Rel]) ),
+                 format("  ~w~t~30||~t~D~12+~t~D~12+~t~w~12+~t~w~16+~n", [Label, X, S, HD, B]) ))
+    ).
+
+category(Name, Rs, Cat, Rel) :- ( member([Name, C, R, _], Rs) -> Cat = C, Rel = R ; Cat = other, Rel = '' ).
+
+books(W, S) :- tally_of(W, N), ( N > 0 -> hd(N, S) ; S = "-" ).
+
+print_event(N, Name, C) :- line(N, Name, C, S), writeln(S), print_shells(Name).
+
+no_count(Item) :- format("No count for ~w. To add one: count ~w 80~n", [Item, Item]).
+
+print_shells(Item) :-
+    needs(Ps), shells(Item, Ps, [_|Shells]),
+    forall(nth1(K, Shells, L),
+           ( findall(A, ( member(I, L), ( item_count(I, _, C) -> true ; C = 1 ), format(atom(A), "~w ~D", [I, C]) ), As),
+             atomic_list_concat(As, ', ', S), format("  shell ~w: ~w~n", [K, S]) )),
+    (   Shells == [] -> true
+    ;   findall(C, ( member(L, [[Item]|Shells]), member(I, L), ( item_count(I, _, C) -> true ; C = 1 ) ), Cs),
+        sum_list(Cs, T), hd(T, HD), format("  one of each, all shells: ~D breasonings = ~w~n", [T, HD])
+    ).
+
+print_day(Date, WD) :-
+    day_needs(Date, WD, Needs),
+    forall(between(0, 23, H),
+           ( T is H*60, show_time(T, HS),
+             findall(X-A, ( member(need(N, L), Needs), nth0(H, L, X), X > 0, format(atom(A), "~w ~D", [N, X]) ), Ps),
+             sort(1, @>=, Ps, Sorted), pairs_values(Sorted, As), atomic_list_concat(As, ', ', S),
+             format("~w~t~8|~w~n", [HS, S]) )).
+
+%% ---- Prompt
+
+help :-
+    writeln("\nType any of these:"),
+    writeln("  meditation                 look up a count"),
+    writeln("  2 meditation               enter it now (runs bc12.sh)"),
+    writeln("  1 PM 2 meditation          add it to the schedule (every day)"),
+    writeln("  Monday 1 PM 1 essay        add it for one day of the week (or 28/12/26)"),
+    writeln("  3 sales per day            a rate: per hour, per day or per week"),
+    writeln("  count meditation 16000     change a count"),
+    writeln("  time travel needs music    add a dependency (the next shell)"),
+    writeln("  remove 2                   remove line 2 of the schedule"),
+    writeln("  status, day, schedule, saved, use 1, help, quit").
+
+prompt_loop :-
+    format("~N> "), flush_output, read_line_to_string(user_input, L),
+    (   L == end_of_file -> true
+    ;   tokens(L, Ts), Ts \== [], ( memberchk(Ts, [["quit"], ["exit"]]) -> true
+        ; catch(typed(Ts), E, print_message(error, E)), prompt_loop )
+    ;   prompt_loop
+    ), !.
+
+typed(Ts) :-
+    retractall(entered(_, _, _, _)), with_mutex(files, command(Ts)),
+    ( retract(entered(N, Item, Date, Min)) -> do_event(N, Item, Date, Min) ; true ).
+:- dynamic entered/4.
+
+command(Ts) :- now(T), when(T, Date, WD, Min), command(Ts, Date, WD, Min), !, changed(Date, Min).
+
+command(["help"], _, _, _) :- help.
+command(["status"], Date, WD, Min) :- status(Date, WD, Min).
+command(["day"], Date, WD, _) :- print_day(Date, WD).
+command(["schedule"], _, _, _) :- schedule(Es, _), print_events(Es).
+command(["saved"], _, _, _) :-
+    log_facts('big_pedagogy1/private/schedules.log', Ss),
+    forall(member(saved(N, date(Y, M, D), Min, Es), Ss),
+           ( show_time(Min, S), format("~w. ~w/~w/~w ~w~n", [N, D, M, Y, S]),
+             forall(member(E, Es), ( event_text(E, T), format("     ~w~n", [T]) )) )).
+command(["use", NS], _, _, _) :-
+    whole(NS, N), log_facts('big_pedagogy1/private/schedules.log', Ss),
+    ( member(saved(N, _, _, Es), Ss) -> write_schedule(Es), print_events(Es) ; writeln("No saved schedule has that number.") ).
+command(["remove", NS], _, _, _) :-
+    whole(NS, N), schedule(Es, _),
+    ( nth1(N, Es, _, Rest) -> write_schedule(Rest), print_events(Rest) ; writeln("No schedule line has that number.") ).
+command(["count"|Ts], _, _, _) :-
+    append(Ws, [NS], Ts), Ws \== [], product(NS, C), integer(C), item_words(Ws, W), counts(Cs),
+    ( find_count(W, Cs, Name, _) -> true ; Name = W ),
+    (   append(A, [[Name, _]|B], Cs) -> append(A, [[Name, C]|B], Cs1) ; append(Cs, [[Name, C]], Cs1) ),
+    save_rows('big_pedagogy1/counts.txt', Cs1), line(1, Name, C, S), writeln(S).
+command(Ts, _, _, _) :-
+    append(As, ["needs"|Bs], Ts), As \== [], Bs \== [], !, item_words(As, A), item_words(Bs, B), needs(Ps),
+    ( memberchk([A, B], Ps) -> true ; append(Ps, [[A, B]], Ps1), save_rows('big_pedagogy1/needs.txt', Ps1) ),
+    print_item(A).
+command(Ts, Date, _, Min) :-
+    atomic_list_concat(Ts, ' ', A), parse_event(A, E), !, E = ev(Day, From, _, N, Item, Per),
+    (   \+ item_count(Item, _, _) -> no_count(Item)
+    ;   Day == every, From == none, Per == once
+    ->  item_count(Item, Name, _), log_fact('big_pedagogy1/private/entries.log', entry(Date, Min, N, Name)),
+        assertz(entered(N, Item, Date, Min))
+    ;   add_to_schedule(E), event_text(E, S), format("Added to the schedule: ~w~n", [S]),
+        item_count(Item, Name, C), print_event(N, Name, C)
+    ).
+command(Ts, _, _, _) :- item_words(Ts, W), ( item_count(W, Name, _) -> print_item(Name) ; search(Ts) ).
+
+item_words(Ts, W) :- atomic_list_concat(Ts, ' ', W).
+
+print_events(Es) :- forall(nth1(N, Es, E), ( event_text(E, S), format("~w. ~w~n", [N, S]) )).
+
+print_item(I) :-
+    ( item_count(I, _, C) -> true ; C = 1 ), line(1, I, C, S), writeln(S), print_shells(I),
+    tally_of(I, N), ( N > 0 -> hd(N, HD), format("  in books and phil: ~D times = ~w~n", [N, HD]) ; true ).
+
+%% several keywords: show every count, then the dictionary tally, that matches any of them
+
+search(Ts) :-
+    counts(Cs),
+    findall(X, ( member([X, _], Cs), member(T, Ts), string_length(T, L), L > 2, once(sub_atom(X, _, _, _, T)) ), Xs0),
+    findall(W, ( member(T, Ts), atom_string(W, T), once(word_tally(W, _)) ), Ws),
+    append(Xs0, Ws, Xs1), list_to_set(Xs1, Xs),
+    ( Xs == [] -> item_words(Ts, A), no_count(A) ; forall(member(X, Xs), print_item(X)) ).
+
+%% ======== 4. Tally: how often each brdict1.txt word is in the Lucian Academy books and in
+%% phil files newer than the latest book
+
+tally_main :-
+    utf8_locale,
+    load_rows('big_pedagogy1/folders.txt', Fs),
+    folder(books, Fs, LA), folder(phil, Fs, Phil),
+    path('brdict1.txt', DictPath),
+    ( exists_file(DictPath) -> true ; format("Not found: ~w (see big_pedagogy1/folders.txt)~n", [DictPath]), halt(1) ),
+    read_text(DictPath, S), rows(S, Rows),
+    findall(W, ( member([W, _], Rows), atom(W), W \== '' ), Dict),
+    atom_concat(LA, '/Books', B1), atom_concat(LA, '/Books1', B2),
+    text_files(B1, 0, F1), text_files(B2, 0, F2), append(F1, F2, Books),
+    tally_files(Books, Dict, BT), save_rows('big_pedagogy1/tally_books.txt', BT), report(books, Books, BT),
+    (   exists_directory(Phil)
+    ->  latest_book(LA, Books, Latest), format_time(string(D), "%d/%m/%Y %H:%M", Latest),
+        format("latest book: ~w~n", [D]),
+        text_files(Phil, Latest, New), tally_files(New, Dict, PT),
+        save_rows('big_pedagogy1/private/tally_phil.txt', PT), report('newer phil files', New, PT)
+    ;   format("Not found: ~w (phil was not counted again)~n", [Phil])
+    ).
+
+%% so that accented letters count as letters whatever the terminal's language is
+utf8_locale :-
+    ( member(L, ['C.UTF-8', 'en_US.UTF-8', 'en_AU.UTF-8']), catch(setlocale(ctype, _, L), _, fail) -> true ; true ).
+
+%% big_pedagogy1/folders.txt: a path may start with ~ or be relative to this repo
+folder(K, Fs, P) :-
+    member([K, P0], Fs), expand_file_name(P0, [P1]), home(H), absolute_file_name(P1, P, [relative_to(H)]).
+
+%% the last commit that changed a book, or the newest book file if git cannot say
+latest_book(LA, Books, T) :-
+    (   catch(git_time(LA, T), _, fail) -> true
+    ;   findall(X, ( member(F, Books), time_file(F, X) ), Xs), max_list([0|Xs], T)
+    ).
+git_time(LA, T) :-
+    process_create(path(git), ['-C', LA, log, '-1', '--format=%ct', '--', 'Books', 'Books1'],
+                   [stdout(pipe(O)), stderr(null)]),
+    read_string(O, _, S0), close(O), split_string(S0, "", " \n", [S]), number_string(T, S).
+
+%% .txt files (and .pl and unnamed types in phil) changed after a time; breasoningstatus is skipped
+text_files(Dir, After, Fs) :-
+    (   exists_directory(Dir) -> directory_files(Dir, Es) ; Es = [] ),
+    findall(F, ( member(E, Es), \+ sub_atom(E, 0, _, _, '.'), atomic_list_concat([Dir, '/', E], P),
+                 (   exists_directory(P) -> \+ E == breasoningstatus, text_files(P, After, Sub), member(F, Sub)
+                 ;   exists_file(P), file_name_extension(_, X, P), text_type(X, After),
+                     time_file(P, T), T > After, F = P ) ), Fs).
+text_type(txt, _).
+text_type(X, After) :- After > 0, memberchk(X, [pl, md, '']).
+
+tally_files(Files, Dict, T) :-
+    findall(W, ( member(F, Files), catch(read_text(F, S), _, S = ""), words(S, Ws), member(W, Ws) ), All),
+    tally(All, Dict, T).
+
+report(Name, Files, T) :-
+    length(Files, NF), length(T, NW), findall(N, member([_, N], T), Ns), sum_list(Ns, B), hd(B, HD),
+    format("~w: ~D files, ~D dictionary words, ~D breasonings = ~w~n", [Name, NF, NW, B, HD]).
