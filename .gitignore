@@ -8,3 +8,5 @@ final_test.pl
 # Temporary files
 *.tmp
 *.cache
+# big_pedagogy1 logs, phil counts and real names
+big_pedagogy1/private/

@@ -1,0 +1,2 @@
+[[books,../Lucian-Academy],
+[phil,~/Dropbox/GitHub Extras/Sandbox/phil]]
