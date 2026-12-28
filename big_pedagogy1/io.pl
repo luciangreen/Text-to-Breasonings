@@ -189,15 +189,15 @@ io(shells(a,[[b,a],[f,d],[d,d],[f,e],[b,d],[c,c],[a,d],[c,e],[c,b]]), [[a],[d]])
 io(shells(a,[[e,f],[b,a],[c,b],[d,d],[f,d],[d,c],[a,b],[a,d]]), [[a],[b,d],[c]]).
 io(shells(a,[[e,d],[a,a],[d,e],[d,d],[b,a],[b,b],[b,e]]), [[a]]).
 io(shells(a,[[f,f]]), [[a]]).
-io(tally("Meditation heart sales, bot1sales. bot. heart\nbox sales the1heart, ",[meditation,bot,unused,sales]), [[bot,2],[meditation,1],[sales,3]]).
-io(tally("heart. ",[meditation,unused,heart,sales]), [[heart,1]]).
-io(tally("heart, heart, sales\nbox. sales bot\nbox\nsales. ",[heart,meditation]), [[heart,2]]).
-io(tally("Meditation box. box\nthe\n",[sales,meditation]), [[meditation,1]]).
-io(tally("heart bot\nbot. bot, Meditation, the. sales1Meditation1bot, Meditation\nbox heart, ",[sales,bot,unused,meditation]), [[bot,4],[meditation,3],[sales,1]]).
-io(tally("sales bot\nMeditation. box sales, the, bot1",[sales,meditation,heart,bot]), [[bot,2],[meditation,1],[sales,2]]).
-io(tally("the. Meditation, sales sales. sales. Meditation heart, Meditation. the\nsales box\nbot. heart\nbot. ",[heart,sales,meditation]), [[heart,2],[meditation,3],[sales,4]]).
-io(tally("bot\nsales\nsales\nsales the, box heart. ",[meditation,unused,heart]), [[heart,1]]).
-io(tally("the. ",[meditation,sales,unused]), []).
-io(tally("heart sales, sales\nbox\nMeditation. Meditation\nbot\nbot box. box, heart, the. Meditation. ",[sales,bot,heart,unused,meditation]), [[bot,2],[heart,2],[meditation,3],[sales,2]]).
-io(tally("sales Meditation1heart. bot\nsales the1sales, ",[heart]), [[heart,1]]).
-io(tally("box\nbot, bot\nMeditation1box, box1box the. ",[unused,meditation,bot]), [[bot,2],[meditation,1]]).
+io(turn(32,[meditation,essay,breasoning,'body replacement']), meditation).
+io(turn(165,[essay,meditation]), meditation).
+io(turn(135,[sales,'body replacement','time travel']), sales).
+io(turn(76,['body replacement',meditation,breasoning,essay]), 'body replacement').
+io(others([essay,sales,medicine,'time travel',meditation],[meditation,breasoning,essay,'time travel']), [sales,medicine]).
+io(others(['time travel',breasoning,sales,medicine],[sales,essay,breasoning,meditation]), ['time travel',medicine]).
+io(others(['body replacement',breasoning,'time travel',meditation],[]), ['body replacement',breasoning,'time travel',meditation]).
+io(others([medicine,'body replacement'],[medicine,meditation,'time travel',sales,essay]), ['body replacement']).
+io(tally("the, Meditation box. box\nthe\nbot the1",[bot]), [[bot,1]]).
+io(tally("bot. bot, Meditation, the. sales1Meditation1bot, Meditation\n",[unused]), []).
+io(tally("Meditation bot heart, ",[sales,unused,heart,bot]), [[bot,1],[heart,1]]).
+io(tally("box. box sales, the, bot1box\nsales. box\n",[meditation,heart,sales]), [[sales,2]]).

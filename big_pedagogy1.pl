@@ -1,5 +1,6 @@
 %% big_pedagogy1.pl - shows the breasonings and high distinctions needed each hour, and
-%% breasons them out with bc12.pl, one run at a time for each breasoning.
+%% breasons them out with bc12.pl, one run at a time for each breasoning. While it is running, it also
+%% breasons out 16,000 breasonings each second for other breasonings, with the JavaScript app's bc12.
 %% Author: Lucian Green, with Claude (Opus 5.6)
 %%
 %%   swipl big_pedagogy1.pl          prompt, with the status printed on every hour
@@ -32,6 +33,8 @@ run(share(Total, Slots), L)  :- shares(Total, Slots, L).
 run(hours(E, Count, WD), L)  :- event_hours(E, Count, WD, L).
 run(due(E, WD), L)           :- due_minutes(E, WD, L).
 run(runs(N, C), K)            :- runs(N, C, K).
+run(turn(I, Items), X)       :- turn(I, Items, X).
+run(others(Items, Today), L) :- others(Items, Today, L).
 run(rows(S), R)              :- rows(S, R).
 run(count(Item, Counts), C)  :- ( find_count(Item, Counts, _, C0) -> C = C0 ; C = none ).
 run(line(N, Item, C), S)     :- line(N, Item, C, S).
@@ -173,6 +176,13 @@ event_today(ev(date(Y, M, D), _, _, _, _, _), date(Y, M, D), _).
 
 bc12_breasonings(16000).
 runs(N, C, K) :- bc12_breasonings(B), K is N*((C+B-1)//B).
+
+%% others(+Items,+Today,-Others): the items that are not needed today, or all if there are none
+%% turn(+I,+Items,-Item): second number I is for this item; the items take turns
+
+others(Items, Today, L) :-
+    exclude([X]>>memberchk(X, Today), Items, L0), ( L0 == [] -> L = Items ; L = L0 ).
+turn(I, Items, X) :- length(Items, N), J is I mod N, nth0(J, Items, X), !.
 
 %% ---- Dictionaries: [[meditation,16000],[sales,16000]]
 %% Same shape as brdict1.txt. Words need no quotes and may contain spaces.
@@ -336,8 +346,8 @@ main(Args) :-
 status_main(Args) :-
     load_tally, now(T), when(T, Date, WD, Min), changed(Date, Min),
     (   Args = [day|_]   -> print_day(Date, WD)
-    ;   Args = [watch|_] -> status(Date, WD, Min), start_clock(T)
-    ;   status(Date, WD, Min), help,
+    ;   Args = [watch|_] -> status(Date, WD, Min), start_others(watch), start_clock(T)
+    ;   status(Date, WD, Min), help, start_others(prompt),
         thread_create(start_clock(T), _, [detached(true)]), prompt_loop
     ).
 
@@ -427,6 +437,70 @@ breasoned_today(Date, B) :-
     log_facts('big_pedagogy1/private/breasoned.log', Fs),
     findall(X, member(breasoned(Date, _, _, _, X), Fs), Xs), sum_list(Xs, B).
 
+%% ---- Each second: 16,000 breasonings for other breasonings, with the bc12 predicate of the
+%% JavaScript app (64 times 250 objects). bc12.pl takes longer than a second.
+
+:- dynamic others_now/3, others_list/2.
+
+start_others(Mode) :- thread_create(catch(others_main(Mode), E, print_message(error, E)), _, [detached(true)]).
+
+others_main(Mode) :-
+    js_bc12_path(P),
+    (   exists_file(P), load_files(js_app:P, [silent(true)]), catch(js_app:bc12, _, fail)
+    ->  at_halt(save_others), bc12_breasonings(B),
+        format("~NBreasoning out ~D breasonings each second for other breasonings~n", [B]), flush_output,
+        get_time(S), Next is floor(S)+1, each_second(Next, 0, Mode)
+    ;   format("~NNot breasoning out for other breasonings: cannot use ~w (see big_pedagogy1/folders.txt)~n", [P]), flush_output
+    ).
+
+js_bc12_path(P) :-
+    load_rows('big_pedagogy1/folders.txt', Fs),
+    (   folder(js_bc12, Fs, P) -> true
+    ;   folder(js_bc12, [[js_bc12, '../Time_Machine/web/prolog/big_medit2-web.pl']], P)
+    ).
+
+%% Second is the clock second to start at, I counts the seconds.
+%% Seconds missed while the computer sleeps are left out.
+each_second(Second, I, Mode) :-
+    get_time(S0), Wait is max(0, Second-S0), sleep(Wait), T is Second//60, when(T, Date, WD, Min),
+    new_minute(Date, WD, Min, Mode), others_list(_, Items), turn(I, Items, Item),
+    js_app:bc12, bc12_breasonings(B),
+    retract(others_now(Date, Min, D0)), D is D0+B, assertz(others_now(Date, Min, D)),
+    notify(B, Item), !,
+    get_time(S1), Next is max(Second+1, floor(S1)), I1 is I+1, each_second(Next, I1, Mode).
+
+%% the notification is in the title of the terminal window, so that it does not break up typing
+notify(Done, Item) :-
+    (   stream_property(user_output, tty(true))
+    ->  format("\e]0;Breasoning out ~D for other breasonings: ~w\a", [Done, Item]), flush_output
+    ;   true
+    ).
+
+new_minute(Date, _, Min, _) :- others_now(Date, Min, _), !.
+new_minute(Date, WD, Min, Mode) :-
+    (   others_now(_, M0, D), Mode == watch
+    ->  show_time(M0, S), others_list(_, L0), atomic_list_concat(L0, ', ', A), hd(D, H),
+        format("~N~w: ~D breasonings = ~w breasoned out for other breasonings: ~w~n", [S, D, H, A]), flush_output
+    ;   true
+    ),
+    save_others, assertz(others_now(Date, Min, 0)),
+    with_mutex(files, ( counts(Cs), day_needs(Date, WD, Needs) )),
+    findall(X, ( member([X, _], Cs), \+ memberchk(X, [breasoning, 'high distinction']) ), Items),
+    findall(X, ( member(need(X0, _), Needs), ( X = X0 ; relation_of(X0, X) ) ), Today),
+    others(Items, Today, L), retractall(others_list(_, _)), assertz(others_list(Date, L)).
+
+relation_of(Name, Rel) :- responsible(Rs), member([Name, _, Rel, _], Rs).
+
+%% one line a minute, in a file for each day
+save_others :-
+    forall(retract(others_now(Date, Min, B)),
+           ( B =:= 0 -> true ; others_log(Date, F), log_fact(F, others(Date, Min, B)) )).
+others_log(date(Y, M, D), F) :- format(atom(F), "big_pedagogy1/private/others-~w-~w-~w.log", [Y, M, D]).
+
+others_today(Date, B) :-
+    others_log(Date, F), log_facts(F, Fs), findall(X, member(others(_, _, X), Fs), Xs),
+    findall(X, others_now(Date, _, X), Ys), append(Xs, Ys, Zs), sum_list(Zs, B).
+
 changed(Date, Min) :- save_schedule(Date, Min).
 
 %% ---- What is needed on a day: need(Name,Hours)
@@ -467,6 +541,7 @@ status(date(Y, M, D), WD, Min) :-
     pairs_keys_values(Ps, Xs, Ss), sum_list(Xs, HT), sum_list(Ss, DT), hd(DT, HD),
     format("~w~t~30||~t~D~12+~t~D~12+~t~w~12+~n", ["total", HT, DT, HD]),
     breasoned_today(Date, BB), hd(BB, BH), format("breasoned out today with bc12.pl: ~D = ~w~n", [BB, BH]),
+    others_today(Date, OB), hd(OB, OH), format("breasoned out today for other breasonings: ~D = ~w~n", [OB, OH]),
     schedule(_, Bad), forall(member(L, Bad), format("Not understood in schedule.txt: ~w~n", [L])),
     schedule(Es, _), forall(( member(ev(_, _, _, _, I, _), Es), \+ item_count(I, _, _) ), no_count(I)),
     findall([N, X], ( member(need(N, L), Needs), nth0(H, L, X) ), Row),
