@@ -15,6 +15,8 @@ lemma(hours_add_up, hours(ev(_, F, To, N, _, P), C, _), L) :- sum_list(L, S), T 
 lemma(due_once_a_slot, due(ev(_, F, To, _, _, P), _), L) :- length(L, N), sort(L, L),
     forall(member(X, L), between(0, 1439, X)),
     ( P == hour -> window(F, To, _, Len), N =:= Len ; P == week -> N =< 1 ; N =:= 1 ).
+lemma(runs_are_enough, runs(N, C), K) :- K*16000 >= N*C.
+lemma(no_run_too_many, runs(N, C), K) :- 0 =:= K mod N, (K//N-1)*16000 < C.
 lemma(shells_no_repeats, shells(_, _), L) :- append(L, All), sort(All, S), same_length(All, S).
 lemma(shells_are_needed, shells(_, Ps), L) :-
     forall(( nextto(A, B, L), member(Y, B) ), ( member(X, A), memberchk([X, Y], Ps) )).
