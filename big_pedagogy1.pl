@@ -167,7 +167,7 @@ event_today(ev(every, _, _, _, _, _), _, _).
 event_today(ev(weekday(D), _, _, _, _, _), _, D).
 event_today(ev(date(Y, M, D), _, _, _, _, _), date(Y, M, D), _).
 
-%% ---- Dictionaries: [[meditation,16000],[sales,80]]
+%% ---- Dictionaries: [[meditation,16000],[sales,16000]]
 %% Same shape as brdict1.txt. Words need no quotes and may contain spaces.
 %% 200*80 may be written in place of 16000.
 
@@ -453,7 +453,7 @@ books(W, S) :- tally_of(W, N), ( N > 0 -> hd(N, S) ; S = "-" ).
 
 print_event(N, Name, C) :- line(N, Name, C, S), writeln(S), print_shells(Name).
 
-no_count(Item) :- format("No count for ~w. To add one: count ~w 80~n", [Item, Item]).
+no_count(Item) :- format("No count for ~w. To add one: count ~w 16000~n", [Item, Item]).
 
 print_shells(Item) :-
     needs(Ps), shells(Item, Ps, [_|Shells]),
