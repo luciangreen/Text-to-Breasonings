@@ -1,4 +1,3 @@
-[[bc12,../Time_Machine/bc12.pl],
-[js_bc12,../Time_Machine/web/prolog/big_medit2-web.pl],
+[[js_bc12,../Time_Machine/web/prolog/big_medit2-web.pl],
 [books,../Lucian-Academy],
 [phil,~/Dropbox/GitHub Extras/Sandbox/phil]]
