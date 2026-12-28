@@ -1,6 +1,6 @@
 # Proof
 
-Part 1 of `big_pedagogy1.pl` holds every calculation and has no files, clock or printing. The claims below are about part 1. Parts 2 to 4 read, print, save and run `bc12.sh`; they were tested by running them and are not proved.
+Part 1 of `big_pedagogy1.pl` holds every calculation and has no files, clock or printing. The claims below are about part 1. Parts 2 to 4 read, print, save and run `bc12.pl`; they were tested by running them and are not proved.
 
 ## 1. No breasoning is lost when a total is shared over hours
 
@@ -30,9 +30,11 @@ Checked: lemmas `shares_add_up`, `shares_are_even`, `hours_are_24`, `hours_add_u
 
 Checked: `shells_no_repeats`, `shells_are_needed`, `shells_complete`.
 
-## 5. When bc12.sh is run
+## 5. When and how many times bc12 is run
 
 `due_minutes` gives the minutes of the day at which an event is run. With `per hour` it gives one minute in each hour of the window: the start time, then the top of each of the other Len-1 hours, which are different hours because (Start+I) mod 24 is one-to-one for I < Len <= 24. With `per week` it gives 12 AM on Monday only. Otherwise it gives one minute. So no event is run twice for the same hour. Checked: `due_once_a_slot` and the due pairs.
+
+One `bc12` is 16,000 breasonings. `runs` gives each of the N its own ceil(Count/16000) runs. That is the least whole number of runs R with 16000R >= Count, so the runs are enough and none is spare. With a count of 16,000 it is exactly one run each. Checked: `runs_are_enough`, `no_run_too_many` and the runs pairs.
 
 ## 6. Tally
 

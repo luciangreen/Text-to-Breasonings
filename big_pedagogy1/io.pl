@@ -101,24 +101,15 @@ io(share(264,14), [18,19,19,19,19,19,19,18,19,19,19,19,19,19]).
 io(share(256,5), [51,51,51,51,52]).
 io(share(272,5), [54,54,55,54,55]).
 io(share(268,17), [15,16,16,16,15,16,16,16,15,16,16,16,15,16,16,16,16]).
-io(share(9,15), [0,1,0,1,1,0,1,0,1,1,0,1,0,1,1]).
-io(share(397,6), [66,66,66,66,66,67]).
-io(share(311,1), [311]).
-io(share(397,5), [79,79,80,79,80]).
-io(share(88,5), [17,18,17,18,18]).
-io(share(242,20), [12,12,12,12,12,12,12,12,12,13,12,12,12,12,12,12,12,12,12,13]).
-io(share(371,4), [92,93,93,93]).
-io(share(284,2), [142,142]).
-io(share(166,22), [7,8,7,8,7,8,7,8,7,8,8,7,8,7,8,7,8,7,8,7,8,8]).
-io(share(265,17), [15,16,15,16,15,16,16,15,16,15,16,16,15,16,15,16,16]).
-io(hours(ev(every,none,none,8,breasoning,week),1,5), [0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]).
-io(hours(ev(weekday(3),180,none,9,meditation,once),1,4), [0,0,0,9,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]).
-io(hours(ev(every,960,510,8,essay,hour),16000,7), [128000,128000,128000,128000,128000,128000,128000,128000,128000,0,0,0,0,0,0,0,128000,128000,128000,128000,128000,128000,128000,128000]).
-io(hours(ev(every,990,none,5,essay,day),80,7), [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,400,0,0,0,0,0,0,0]).
-io(hours(ev(weekday(1),600,450,7,meditation,day),80,6), [25,26,25,26,25,26,25,26,0,0,25,25,26,25,26,25,26,25,26,25,26,25,25,26]).
-io(hours(ev(every,none,none,3,'body replacement',hour),250,2), [750,750,750,750,750,750,750,750,750,750,750,750,750,750,750,750,750,750,750,750,750,750,750,750]).
-io(hours(ev(every,none,none,4,'body replacement',hour),1,4), [4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4]).
-io(hours(ev(weekday(6),none,none,3,'body replacement',day),4000,5), [500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500]).
+io(hours(ev(every,none,none,1,breasoning,once),80,2), [3,3,4,3,3,4,3,3,4,3,3,4,3,3,4,3,3,4,3,3,4,3,3,4]).
+io(hours(ev(every,none,none,9,meditation,once),250,6), [93,94,94,94,93,94,94,94,93,94,94,94,93,94,94,94,93,94,94,94,93,94,94,94]).
+io(hours(ev(every,none,none,9,essay,week),4000,7), [214,214,215,214,214,214,215,214,214,215,214,214,214,215,214,214,215,214,214,214,215,214,214,215]).
+io(hours(ev(every,360,180,9,medicine,once),16000,1), [6857,6857,6858,0,0,0,6857,6857,6857,6857,6857,6857,6858,6857,6857,6857,6857,6857,6857,6858,6857,6857,6857,6857]).
+io(hours(ev(date(2027,12,9),1020,none,9,sales,once),16000,3), [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,144000,0,0,0,0,0,0]).
+io(hours(ev(every,none,none,4,breasoning,week),4000,2), [95,96,95,95,95,96,95,95,95,96,95,95,95,96,95,95,95,96,95,95,95,95,96,95]).
+io(hours(ev(weekday(4),1260,120,4,'body replacement',day),250,7), [200,200,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,200,200,200]).
+io(hours(ev(every,1350,none,6,sales,once),250,2), [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1500,0]).
+io(hours(ev(weekday(1),930,1260,4,sales,day),4000,5), [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2666,2667,2667,2666,2667,2667,0,0,0]).
 io(hours(ev(date(2027,6,11),690,1050,8,medicine,day),1,4), [0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,2,0,0,0,0,0,0]).
 io(hours(ev(every,120,420,2,meditation,hour),250,3), [0,0,500,500,500,500,500,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]).
 io(hours(ev(every,240,none,5,medicine,once),80,5), [0,0,0,0,400,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]).
@@ -128,8 +119,8 @@ io(hours(ev(every,none,none,4,meditation,week),250,7), [6,6,6,5,6,6,6,6,6,6,6,6,
 io(hours(ev(every,1050,510,3,meditation,once),16000,6), [3000,3000,3000,3000,3000,3000,3000,3000,3000,0,0,0,0,0,0,0,0,3000,3000,3000,3000,3000,3000,3000]).
 io(hours(ev(every,none,none,5,meditation,once),80,2), [16,17,17,16,17,17,16,17,17,16,17,17,16,17,17,16,17,17,16,17,17,16,17,17]).
 io(hours(ev(every,390,960,3,'time travel',hour),250,7), [0,0,0,0,0,0,750,750,750,750,750,750,750,750,750,750,0,0,0,0,0,0,0,0]).
-io(hours(ev(every,30,none,9,sales,once),16000,4), [144000,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]).
-io(due(ev(every,1230,930,9,breasoning,once),4), [1230]).
+io(due(ev(every,30,none,9,sales,once),5), [30]).
+io(due(ev(weekday(4),1230,930,9,breasoning,day),4), [1230]).
 io(due(ev(every,none,none,5,'body replacement',week),2), []).
 io(due(ev(date(2027,7,12),none,none,3,meditation,once),1), [0]).
 io(due(ev(date(2026,2,22),none,none,9,'body replacement',hour),3), [0,60,120,180,240,300,360,420,480,540,600,660,720,780,840,900,960,1020,1080,1140,1200,1260,1320,1380]).
@@ -140,12 +131,21 @@ io(due(ev(every,none,none,4,sales,week),5), []).
 io(due(ev(weekday(7),750,none,7,meditation,once),3), [750]).
 io(due(ev(every,990,none,3,'body replacement',hour),6), [990]).
 io(due(ev(every,none,none,7,breasoning,week),3), []).
-io(due(ev(weekday(6),270,1350,9,'body replacement',day),4), [270]).
+io(runs(2,16000), 2).
+io(runs(1,16000), 1).
+io(runs(1,80), 1).
+io(runs(3,80), 3).
+io(runs(1,16001), 2).
+io(runs(2,32000), 4).
+io(runs(16,19591), 32).
+io(runs(10,81096), 60).
+io(runs(5,5740), 5).
+io(runs(17,82226), 102).
 io(rows("[[,box],[a,1.5,0]]"), [['',box],[a,1.5,0]]).
 io(rows("[[bot, 200*80]]"), [[bot,16000]]).
-io(rows("[[sales,17163], [breasoning,16528], [essay,527], [breasoning,19139]]"), [[sales,17163],[breasoning,16528],[essay,527],[breasoning,19139]]).
-io(rows("[[meditation,1022]]"), [[meditation,1022]]).
-io(rows("[[body replacement,11820]]"), [['body replacement',11820]]).
+io(rows("[[body replacement,16566], [sales,17163], [breasoning,16528]]"), [['body replacement',16566],[sales,17163],[breasoning,16528]]).
+io(rows("[]"), []).
+io(rows("[[breasoning,7535],[meditation,1022],[meditation,4362],[body replacement,11820]]"), [[breasoning,7535],[meditation,1022],[meditation,4362],['body replacement',11820]]).
 io(rows("[[breasoning,14792], [essay,1664], [body replacement,618]]"), [[breasoning,14792],[essay,1664],['body replacement',618]]).
 io(rows("[[body replacement,8014], [medicine,8644], [meditation,14974], [breasoning,2298]]"), [['body replacement',8014],[medicine,8644],[meditation,14974],[breasoning,2298]]).
 io(rows("[[essay,3013],\n[body replacement,17236],\n[meditation,15528],\n[time travel,2440]]"), [[essay,3013],['body replacement',17236],[meditation,15528],['time travel',2440]]).

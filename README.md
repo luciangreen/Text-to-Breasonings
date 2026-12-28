@@ -25,7 +25,7 @@
 
 * <a href="lucian_s_pedagogy.txt">Essay Writing and Pedagogy Tips</a>
 
-* <a href="https://github.com/luciangreen/Time_Machine/blob/main/big_pedagogy1.md">big_pedagogy1.pl</a> - shows the breasonings and high distinctions needed each hour, and runs `bc12.sh` on each event in a schedule
+* <a href="https://github.com/luciangreen/Time_Machine/blob/main/big_pedagogy1.md">big_pedagogy1.pl</a> - shows the breasonings and high distinctions needed each hour, and breasons them out one at a time with `bc12.pl`
 
 # Getting Started
 

@@ -1,5 +1,5 @@
 %% big_pedagogy1.pl - shows the breasonings and high distinctions needed each hour, and
-%% runs bc12.sh with multiple ("quantum") breasonings indicated on each event.
+%% breasons them out with bc12.pl, one run at a time for each breasoning.
 %% Author: Lucian Green, with Claude (Opus 5.6)
 %%
 %%   swipl big_pedagogy1.pl          prompt, with the status printed on every hour
@@ -31,6 +31,7 @@ run(text(E), S)              :- event_text(E, S).
 run(share(Total, Slots), L)  :- shares(Total, Slots, L).
 run(hours(E, Count, WD), L)  :- event_hours(E, Count, WD, L).
 run(due(E, WD), L)           :- due_minutes(E, WD, L).
+run(runs(N, C), K)            :- runs(N, C, K).
 run(rows(S), R)              :- rows(S, R).
 run(count(Item, Counts), C)  :- ( find_count(Item, Counts, _, C0) -> C = C0 ; C = none ).
 run(line(N, Item, C), S)     :- line(N, Item, C, S).
@@ -151,7 +152,7 @@ window(From, To, Start, Len) :-
     Start is From//60, Minutes is (To-From) mod 1440,
     Len is min(24, (From mod 60 + Minutes + 59)//60).
 
-%% due_minutes(+Event,+Weekday,-Minutes): when bc12.sh is run for an event on its day.
+%% due_minutes(+Event,+Weekday,-Minutes): when an event is breasoned out on its day.
 %% At its time; or 12 AM without a time (Monday for per week); or in every hour for per hour.
 
 due_minutes(ev(_, _, _, _, _, week), WD, L) :- !, ( WD =:= 1 -> L = [0] ; L = [] ).
@@ -166,6 +167,12 @@ later_hour(Start, I, T) :- T is ((Start+I) mod 24)*60.
 event_today(ev(every, _, _, _, _, _), _, _).
 event_today(ev(weekday(D), _, _, _, _, _), _, D).
 event_today(ev(date(Y, M, D), _, _, _, _, _), date(Y, M, D), _).
+
+%% runs(+N,+Count,-K): one bc12 is 16,000 breasonings (4*50 As). Each of the N has its own
+%% runs, enough for its count: 2 meditation at 16,000 each is 2 runs.
+
+bc12_breasonings(16000).
+runs(N, C, K) :- bc12_breasonings(B), K is N*((C+B-1)//B).
 
 %% ---- Dictionaries: [[meditation,16000],[sales,16000]]
 %% Same shape as brdict1.txt. Words need no quotes and may contain spaces.
@@ -329,9 +336,9 @@ main(Args) :-
 status_main(Args) :-
     load_tally, now(T), when(T, Date, WD, Min), changed(Date, Min),
     (   Args = [day|_]   -> print_day(Date, WD)
-    ;   Args = [watch|_] -> status(Date, WD, Min), clock(T)
+    ;   Args = [watch|_] -> status(Date, WD, Min), start_clock(T)
     ;   status(Date, WD, Min), help,
-        thread_create(clock(T), _, [detached(true)]), prompt_loop
+        thread_create(start_clock(T), _, [detached(true)]), prompt_loop
     ).
 
 %% ---- Clock: T counts minutes. Minutes missed while asleep are caught up.
@@ -340,6 +347,8 @@ now(T) :- get_time(S), T is floor(S/60).
 when(T, date(Y, M, D), WD, Min) :-
     S is T*60, stamp_date_time(S, date(Y, M, D, H, Mi, _, _, _, _), local),
     day_of_the_week(date(Y, M, D), WD), Min is H*60+Mi.
+
+start_clock(T) :- catch(daily(T), E, print_message(error, E)), clock(T).
 
 clock(T0) :-
     get_time(S), Wait is 60.05 - (S - 60*floor(S/60)), sleep(Wait), now(T1),
@@ -351,6 +360,7 @@ minute(T) :-
     with_mutex(files, hour_status(T, Date, Due)),
     forall(member(Min-ev(_, _, _, N, Item, _), Due),
            ( show_time(Min, S), format("~N~w: ", [S]), do_event(N, Item, Date, Min) )),
+    ( T mod 60 =:= 0 -> daily(T) ; true ),
     flush_output.
 
 hour_status(T, Date, Due) :-
@@ -359,38 +369,63 @@ hour_status(T, Date, Due) :-
     schedule(Es, _),
     findall(Min-E, ( member(E, Es), event_today(E, Date, WD), due_minutes(E, WD, L), memberchk(Min, L) ), Due).
 
-%% ---- Events: bc12.sh is run once, with multiple ("quantum") breasonings indicated:
-%% all the breasonings of the event, such as 32,000 for 2 meditation.
+%% ---- Breasoning out: every run is a separate bc12 from bc12.pl, and is logged when it has finished.
 
 do_event(N, Item, Date, Min) :-
     (   item_count(Item, Name, C)
-    ->  print_event(N, Name, C),
-        B is N*C, hd(B, H), flush_output,
-        (   bc12
-        ->  format("  quantum: ~D breasonings = ~w indicated with bc12.sh~n", [B, H]),
-            with_mutex(files, log_fact('big_pedagogy1/private/indicated.log', indicated(Date, Min, N, Name, B)))
-        ;   true
-        )
+    ->  print_event(N, Name, C), runs(N, C, K), breason_out(1, K, Name, event, Date, Min)
     ;   no_count(Item)
     ).
 
+%% breason_out(+I,+K,+Name,+Kind,+Date,+Min): runs I to K. It stops at a run that fails.
+
+breason_out(I, K, _, _, _, _) :- I > K, !.
+breason_out(I, K, Name, Kind, Date, Min) :-
+    flush_output, bc12, bc12_breasonings(B), hd(B, H),
+    format("  ~w ~w of ~w: ~D breasonings = ~w breasoned out~n", [Name, I, K, B, H]),
+    with_mutex(files, log_fact('big_pedagogy1/private/breasoned.log', breasoned(Date, Min, Name, Kind, B))),
+    I1 is I+1, breason_out(I1, K, Name, Kind, Date, Min).
+
+%% The items in responsible.txt (that are not in today's schedule) are breasoned out once a day,
+%% as soon as the program is running. Any that were done earlier today are not done again.
+
+daily(T) :-
+    when(T, Date, WD, Min),
+    with_mutex(files, findall(d(Name, I, K), daily_left(Date, WD, Name, I, K), Ds)),
+    ( Ds == [] -> true ; format("~NBreasoning out today's daily items~n") ),
+    ( forall(member(d(Name, I, K), Ds), breason_out(I, K, Name, daily, Date, Min)) -> true ; true ),
+    flush_output.
+
+daily_left(Date, WD, Name, I, K) :-
+    schedule(Es, _), usual(Es, Date, WD, Usual),
+    log_facts('big_pedagogy1/private/breasoned.log', Fs),
+    member(ev(_, _, _, N, Name, _), Usual), item_count(Name, _, C), runs(N, C, K),
+    findall(x, member(breasoned(Date, _, Name, daily, _), Fs), Done), length(Done, D),
+    D < K, I is D+1.
+
 bc12 :-
-    findall(F, ( member(F, [b1, b2, c1, c2]), path(F, P), \+ exists_file(P) ), Missing),
-    (   Missing \== []
-    ->  writeln("  Not indicated: bc12.sh needs b1, b2, c1 and c2. Make them with ./d-prep.sh"), fail
-    ;   home(H), with_mutex(bc12, bc12_exit(H, Exit)),
-        ( Exit == 0 -> true ; format("  Not indicated: bc12.sh stopped with code ~w~n", [Exit]), fail )
+    bc12_path(P),
+    (   \+ exists_file(P)
+    ->  format("  Not breasoned out: ~w not found (see big_pedagogy1/folders.txt)~n", [P]), fail
+    ;   with_mutex(bc12, bc12_exit(P, Exit)),
+        ( Exit == 0 -> true ; format("  Not breasoned out: bc12.pl stopped with code ~w~n", [Exit]), fail )
     ).
 
-%% bc12.sh prints a lot, so its output is not shown. -e stops at the first failure.
-bc12_exit(H, Exit) :-
-    process_create(path(sh), ['-e', 'bc12.sh'], [cwd(H), stdin(null), stdout(null), stderr(null), process(P)]),
-    process_wait(P, exit(Exit)), !.
+bc12_path(P) :-
+    load_rows('big_pedagogy1/folders.txt', Fs),
+    ( folder(bc12, Fs, P) -> true ; folder(bc12, [[bc12, '../Time_Machine/bc12.pl']], P) ).
+
+%% bc12.pl is run in its own Prolog, so a problem in it cannot stop this program.
+bc12_exit(P, Exit) :-
+    current_prolog_flag(executable, Swipl),
+    process_create(Swipl, ['-g', 'bc12, halt(0)', '-t', 'halt(1)', P],
+                   [stdin(null), stdout(null), stderr(null), process(Id)]),
+    process_wait(Id, exit(Exit)), !.
 bc12_exit(_, killed).
 
-indicated_today(Date, B) :-
-    log_facts('big_pedagogy1/private/indicated.log', Fs),
-    findall(X, member(indicated(Date, _, _, _, X), Fs), Xs), sum_list(Xs, B).
+breasoned_today(Date, B) :-
+    log_facts('big_pedagogy1/private/breasoned.log', Fs),
+    findall(X, member(breasoned(Date, _, _, _, X), Fs), Xs), sum_list(Xs, B).
 
 changed(Date, Min) :- save_schedule(Date, Min).
 
@@ -402,10 +437,7 @@ item_count(Item, Item, C) :- responsible(Rs), member([Item, _, Rel, _], Rs), cou
 day_needs(Date, WD, Needs) :-
     schedule(Es, _), log_facts('big_pedagogy1/private/entries.log', Ens),
     findall(E, ( member(E, Es), event_today(E, Date, WD) ), Planned),
-    findall(Name, ( member(ev(_, _, _, _, I, _), Planned), item_count(I, Name, _) ), Names),
-    responsible(Rs),
-    findall(ev(every, none, none, N, I, day),
-            ( member([I, _, _, N], Rs), N > 0, \+ memberchk(I, Names) ), Usual),
+    usual(Es, Date, WD, Usual),
     findall(ev(Date, M, none, N, I, once), member(entry(Date, M, N, I), Ens), Typed),
     append([Usual, Planned, Typed], All),
     findall(Name-Hs, ( member(E, All), E = ev(_, _, _, _, I, _),
@@ -413,6 +445,14 @@ day_needs(Date, WD, Needs) :-
     findall(Name, member(Name-_, Ps), Ns0), list_to_set(Ns0, Ns),
     findall(need(Name, Sum), ( member(Name, Ns), findall(H, member(Name-H, Ps), Hss),
                                foldl(maplist([A,B,X]>>(X is A+B)), Hss, [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], Sum) ), Needs).
+
+%% usual(+Schedule,+Date,+Weekday,-Events): the daily items that are not in today's schedule
+
+usual(Es, Date, WD, Usual) :-
+    findall(Name, ( member(E, Es), event_today(E, Date, WD), E = ev(_, _, _, _, I, _), item_count(I, Name, _) ), Names),
+    responsible(Rs),
+    findall(ev(every, none, none, N, I, day),
+            ( member([I, _, _, N], Rs), N > 0, \+ memberchk(I, Names) ), Usual).
 
 %% ---- Printing
 
@@ -426,7 +466,7 @@ status(date(Y, M, D), WD, Min) :-
     findall(X-S, ( member(need(_, L), Needs), nth0(H, L, X), sum_list(L, S) ), Ps),
     pairs_keys_values(Ps, Xs, Ss), sum_list(Xs, HT), sum_list(Ss, DT), hd(DT, HD),
     format("~w~t~30||~t~D~12+~t~D~12+~t~w~12+~n", ["total", HT, DT, HD]),
-    indicated_today(Date, IB), hd(IB, IH), format("indicated today with bc12.sh: ~D = ~w~n", [IB, IH]),
+    breasoned_today(Date, BB), hd(BB, BH), format("breasoned out today with bc12.pl: ~D = ~w~n", [BB, BH]),
     schedule(_, Bad), forall(member(L, Bad), format("Not understood in schedule.txt: ~w~n", [L])),
     schedule(Es, _), forall(( member(ev(_, _, _, _, I, _), Es), \+ item_count(I, _, _) ), no_count(I)),
     findall([N, X], ( member(need(N, L), Needs), nth0(H, L, X) ), Row),
@@ -478,7 +518,7 @@ print_day(Date, WD) :-
 help :-
     writeln("\nType any of these:"),
     writeln("  meditation                 look up a count"),
-    writeln("  2 meditation               enter it now (runs bc12.sh)"),
+    writeln("  2 meditation               breason it out now"),
     writeln("  1 PM 2 meditation          add it to the schedule (every day)"),
     writeln("  Monday 1 PM 1 essay        add it for one day of the week (or 28/12/26)"),
     writeln("  3 sales per day            a rate: per hour, per day or per week"),
