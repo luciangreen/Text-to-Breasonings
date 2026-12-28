@@ -1,6 +1,6 @@
 # Proof
 
-Part 1 of `big_pedagogy1.pl` holds every calculation and has no files, clock or printing. The claims below are about part 1. Parts 2 to 4 read, print, save and run `bc12.pl`; they were tested by running them and are not proved.
+Part 1 of `big_pedagogy1.pl` holds every calculation and has no files, clock or printing. The claims below are about part 1. Parts 2 to 4 read, print, save and run the JavaScript app's `bc12`; they were tested by running them and are not proved.
 
 ## 1. No breasoning is lost when a total is shared over hours
 

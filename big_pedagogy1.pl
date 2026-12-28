@@ -1,7 +1,7 @@
 %% big_pedagogy1.pl - shows the breasonings and high distinctions needed each hour, and
-%% breasons them out with bc12.pl, one run at a time for each breasoning,
-%% after the breasonings that it needs (its shells). While it is running, it also
-%% breasons out 16,000 breasonings each second for other breasonings, with the JavaScript app's bc12.
+%% breasons them out one run at a time for each breasoning, after the breasonings that it needs
+%% (its shells). While it is running, it also breasons out 16,000 each second for other breasonings.
+%% Every run is the short bc12 predicate of the JavaScript app in Time_Machine.
 %% Author: Lucian Green, with Claude (Opus 5.6)
 %%
 %%   swipl big_pedagogy1.pl          prompt, with the status printed on every hour
@@ -14,7 +14,7 @@
 
 :- set_prolog_flag(encoding, utf8).
 :- use_module(library(readutil)).
-:- use_module(library(process)).
+:- use_module(library(process)).      % for git, in tally
 :- initialization(main, main).
 
 %% ======== 1. Calculations: no files, clock or printing. Proved in big_pedagogy1/PROOF.md
@@ -359,10 +359,9 @@ status_main(Args) :-
     load_tally, now(T), when(T, Date, WD, Min), changed(Date, Min),
     (   Args = [day|_]   -> print_day(Date, WD)
     ;   Args = [watch|_] -> status(Date, WD, Min), start_others(watch), start_clock(T)
-    ;   status(Date, WD, Min), help, start_others(prompt),
-        thread_create(start_clock(T), _, [detached(true)]),
-        message_queue_create(_, [alias(typed_events)]), thread_create(typed_worker, Worker),
-        prompt_loop, finish_typed(Worker)
+    ;   status(Date, WD, Min), daily(T), help, start_others(prompt),
+        thread_create(clock(T), _, [detached(true)]),
+        prompt_loop
     ).
 
 %% ---- Clock: T counts minutes. Minutes missed while asleep are caught up.
@@ -398,7 +397,7 @@ hour_status(T, Date, Due) :-
     schedule(Es, _),
     findall(Min-E, ( member(E, Es), event_today(E, Date, WD), due_minutes(E, WD, L), memberchk(Min, L) ), Due).
 
-%% ---- Breasoning out: every run is a separate bc12 from bc12.pl, and is logged when it has finished.
+%% ---- Breasoning out: every run is a separate bc12, and is logged when it has finished.
 
 do_event(N, Item, Date, Min) :-
     (   item_count(Item, Name, C)
@@ -459,45 +458,17 @@ daily_left(Date, WD, Name, I, K, R) :-
     findall(x, member(breasoned(Date, _, Name, daily, _), Fs), Done), length(Done, D),
     D < K, I is D+1.
 
+%% bc12 is the short predicate of the JavaScript app: 64 times 250 objects, 16,000 breasonings.
+
 bc12 :-
-    bc12_path(P),
-    (   \+ exists_file(P)
-    ->  format("  Not breasoned out: ~w not found (see big_pedagogy1/folders.txt)~n", [P]), fail
-    ;   with_mutex(bc12, bc12_exit(P, Exit)),
-        ( Exit == 0 -> true ; format("  Not breasoned out: bc12.pl stopped with code ~w~n", [Exit]), fail )
+    (   load_bc12 -> ( catch(js_app:bc12, _, fail) -> true ; writeln("  Not breasoned out: bc12 failed"), fail )
+    ;   js_bc12_path(P), format("~N  Not breasoned out: ~w not found (see big_pedagogy1/folders.txt)~n", [P]), fail
     ).
 
-bc12_path(P) :-
-    load_rows('big_pedagogy1/folders.txt', Fs),
-    ( folder(bc12, Fs, P) -> true ; folder(bc12, [[bc12, '../Time_Machine/bc12.pl']], P) ).
-
-%% bc12.pl is run in its own Prolog, so a problem in it cannot stop this program.
-bc12_exit(P, Exit) :-
-    current_prolog_flag(executable, Swipl),
-    process_create(Swipl, ['-g', 'bc12, halt(0)', '-t', 'halt(1)', P],
-                   [stdin(null), stdout(null), stderr(null), process(Id)]),
-    process_wait(Id, exit(Exit)), !.
-bc12_exit(_, killed).
-
-breasoned_today(Date, B) :-
-    log_facts('big_pedagogy1/private/breasoned.log', Fs),
-    findall(X, member(breasoned(Date, _, _, _, X), Fs), Xs), sum_list(Xs, B).
-
-%% ---- Each second: 16,000 breasonings for other breasonings, with the bc12 predicate of the
-%% JavaScript app (64 times 250 objects). bc12.pl takes longer than a second.
-
-:- dynamic others_now/3, others_list/2.
-
-start_others(Mode) :- thread_create(catch(others_main(Mode), E, report(E)), _, [detached(true)]).
-
-others_main(Mode) :-
-    js_bc12_path(P),
-    (   exists_file(P), load_files(js_app:P, [silent(true)]), catch(js_app:bc12, _, fail)
-    ->  at_halt(save_others), bc12_breasonings(B),
-        format("~NBreasoning out ~D breasonings each second for other breasonings~n", [B]), flush_output,
-        get_time(S), Next is floor(S)+1, each_second(Next, 0, Mode)
-    ;   format("~NNot breasoning out for other breasonings: cannot use ~w (see big_pedagogy1/folders.txt)~n", [P]), flush_output
-    ).
+load_bc12 :-
+    with_mutex(bc12, ( bc12_loaded -> true
+                     ; js_bc12_path(P), exists_file(P), load_files(js_app:P, [silent(true)]), assertz(bc12_loaded) )).
+:- dynamic bc12_loaded/0.
 
 js_bc12_path(P) :-
     load_rows('big_pedagogy1/folders.txt', Fs),
@@ -505,12 +476,30 @@ js_bc12_path(P) :-
     ;   folder(js_bc12, [[js_bc12, '../Time_Machine/web/prolog/big_medit2-web.pl']], P)
     ).
 
+breasoned_today(Date, B) :-
+    log_facts('big_pedagogy1/private/breasoned.log', Fs),
+    findall(X, member(breasoned(Date, _, _, _, X), Fs), Xs), sum_list(Xs, B).
+
+%% ---- Each second: 16,000 breasonings for other breasonings
+
+:- dynamic others_now/3, others_list/2.
+
+start_others(Mode) :- thread_create(catch(others_main(Mode), E, report(E)), _, [detached(true)]).
+
+others_main(Mode) :-
+    (   bc12
+    ->  at_halt(save_others), bc12_breasonings(B),
+        format("~NBreasoning out ~D breasonings each second for other breasonings~n", [B]), flush_output,
+        get_time(S), Next is floor(S)+1, each_second(Next, 0, Mode)
+    ;   writeln("Not breasoning out for other breasonings")
+    ).
+
 %% Second is the clock second to start at, I counts the seconds.
 %% Seconds missed while the computer sleeps are left out.
 each_second(Second, I, Mode) :-
     get_time(S0), Wait is max(0, Second-S0), sleep(Wait), T is Second//60, when(T, Date, WD, Min),
     new_minute(Date, WD, Min, Mode), others_list(_, Items), turn(I, Items, Item),
-    js_app:bc12, bc12_breasonings(B),
+    bc12, bc12_breasonings(B),
     retract(others_now(Date, Min, D0)), D is D0+B, assertz(others_now(Date, Min, D)),
     notify(B, Item), !,
     get_time(S1), Next is max(Second+1, floor(S1)), I1 is I+1, each_second(Next, I1, Mode).
@@ -581,13 +570,13 @@ status(date(Y, M, D), WD, Min) :-
     Date = date(Y, M, D), H is Min//60, Top is H*60, show_time(Top, HS), day_words(weekday(WD), [DN]),
     day_needs(Date, WD, Needs), responsible(Rs),
     format("~n~w ~w ~w/~w/~w: breasonings needed~n", [HS, DN, D, M, Y]),
-    format("~w~t~30||~t~w~12+~t~w~12+~t~w~12+~t~w~16+~n", ["", "this hour", "today", "today", "in books, phil"]),
+    format("~w~t~30||~t~w~12+~t~w~12+~t~w~14+~t~w~16+~n", ["", "this hour", "today", "today", "in books, phil"]),
     findall(Cat, member([_, Cat, _, _], Rs), Cs0), append(Cs0, [other], Cs1), list_to_set(Cs1, Cats),
     forall(member(Cat, Cats), print_category(Cat, H, Needs, Rs)),
     findall(X-S, ( member(need(_, L), Needs), nth0(H, L, X), sum_list(L, S) ), Ps),
     pairs_keys_values(Ps, Xs, Ss), sum_list(Xs, HT), sum_list(Ss, DT), hd(DT, HD),
-    format("~w~t~30||~t~D~12+~t~D~12+~t~w~12+~n", ["total", HT, DT, HD]),
-    breasoned_today(Date, BB), hd(BB, BH), format("breasoned out today with bc12.pl: ~D = ~w~n", [BB, BH]),
+    format("~w~t~30||~t~D~12+~t~D~12+~t~w~14+~n", ["total", HT, DT, HD]),
+    breasoned_today(Date, BB), hd(BB, BH), format("breasoned out today: ~D = ~w~n", [BB, BH]),
     others_today(Date, OB), hd(OB, OH), format("breasoned out today for other breasonings: ~D = ~w~n", [OB, OH]),
     schedule(_, Bad), forall(member(L, Bad), format("Not understood in schedule.txt: ~w~n", [L])),
     schedule(Es, _), forall(( member(ev(_, _, _, _, I, _), Es), \+ item_count(I, _, _) ), no_count(I)),
@@ -606,7 +595,7 @@ print_category(Cat, H, Needs, Rs) :-
         forall(member(row(Name, Rel, L), Rows),
                ( nth0(H, L, X), sum_list(L, S), hd(S, HD), books(Name, B),
                  ( memberchk(Rel, [me, '']) -> Label = Name ; format(atom(Label), "~w (my ~w)", [Name, Rel]) ),
-                 format("  ~w~t~30||~t~D~12+~t~D~12+~t~w~12+~t~w~16+~n", [Label, X, S, HD, B]) ))
+                 format("  ~w~t~30||~t~D~12+~t~D~12+~t~w~14+~t~w~16+~n", [Label, X, S, HD, B]) ))
     ).
 
 category(Name, Rs, Cat, Rel) :- ( member([Name, C, R, _], Rs) -> Cat = C, Rel = R ; Cat = other, Rel = '' ).
@@ -650,8 +639,7 @@ help :-
     writeln("  count meditation 16000     change a count"),
     writeln("  time travel needs music    add a dependency (the next shell)"),
     writeln("  remove 2                   remove line 2 of the schedule"),
-    writeln("  status, day, schedule, saved, use 1, help, quit"),
-    writeln("Typed events are breasoned out in the background. quit waits for them.").
+    writeln("  status, day, schedule, saved, use 1, help, quit").
 
 prompt_loop :-
     format("~N> "), flush_output, read_line_to_string(user_input, L),
@@ -668,24 +656,11 @@ typed(Ts) :-
     retractall(entered(_, _, _, _)), with_mutex(files, command(Ts)),
     forall(retract(entered(N, Name, Date, Min)),
            ( item_count(Name, _, C), print_event(N, Name, C), print_tally(Name),
-             thread_send_message(typed_events, event(N, Name, Date, Min)) )).
+             breason_event(N, Name, event, Date, Min) )).
 :- dynamic entered/4.
 
 enter(N, Name, Date, Min) :-
     log_fact('big_pedagogy1/private/entries.log', entry(Date, Min, N, Name)), assertz(entered(N, Name, Date, Min)).
-
-%% typed events wait in a queue, so that you can go on typing
-typed_worker :-
-    thread_get_message(typed_events, M),
-    (   M = event(N, Name, Date, Min)
-    ->  catch(breason_event(N, Name, event, Date, Min), E, report(E)), typed_worker
-    ;   true
-    ).
-finish_typed(Worker) :-
-    thread_send_message(typed_events, quit),
-    message_queue_property(typed_events, size(N)),
-    ( N > 1 -> writeln("Finishing the events that you typed. Ctrl-C stops them.") ; true ),
-    flush_output, thread_join(Worker, _).
 
 command(Ts) :- now(T), when(T, Date, WD, Min), command(Ts, Date, WD, Min), !, changed(Date, Min).
 
