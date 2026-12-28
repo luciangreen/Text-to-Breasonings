@@ -1,5 +1,6 @@
 %% big_pedagogy1.pl - shows the breasonings and high distinctions needed each hour, and
-%% breasons them out with bc12.pl, one run at a time for each breasoning. While it is running, it also
+%% breasons them out with bc12.pl, one run at a time for each breasoning,
+%% after the breasonings that it needs (its shells). While it is running, it also
 %% breasons out 16,000 breasonings each second for other breasonings, with the JavaScript app's bc12.
 %% Author: Lucian Green, with Claude (Opus 5.6)
 %%
@@ -33,6 +34,7 @@ run(share(Total, Slots), L)  :- shares(Total, Slots, L).
 run(hours(E, Count, WD), L)  :- event_hours(E, Count, WD, L).
 run(due(E, WD), L)           :- due_minutes(E, WD, L).
 run(runs(N, C), K)            :- runs(N, C, K).
+run(plan(N, Item, Cs, Ps), L) :- plan(N, Item, Cs, Ps, L).
 run(turn(I, Items), X)       :- turn(I, Items, X).
 run(others(Items, Today), L) :- others(Items, Today, L).
 run(rows(S), R)              :- rows(S, R).
@@ -237,6 +239,16 @@ shells(Now, Pairs, Seen, Out) :-
     ;   append(Next, Seen, Seen1), Out = [Next|Rest], shells(Next, Pairs, Seen1, Rest)
     ).
 
+%% plan(+N,+Item,+Counts,+Pairs,-Plan): Plan = [[Item,Runs],...] is what is breasoned out for N of
+%% an item. Its shells are first, furthest shell first, and the item is last. All are done N times.
+%% An item with no count is 1 breasoning, which is one run.
+
+plan(N, Item, Cs, Ps, Plan) :-
+    shells(Item, Ps, [_|Shells]), reverse(Shells, Far), append(Far, Needed),
+    findall([I, K], ( member(I, Needed), plan_runs(N, I, Cs, K) ), L),
+    plan_runs(N, Item, Cs, K0), append(L, [[Item, K0]], Plan).
+plan_runs(N, I, Cs, K) :- ( find_count(I, Cs, _, C) -> true ; C = 1 ), runs(N, C, K).
+
 %% ---- Counting dictionary words in text
 
 words(S0, Ws) :-
@@ -348,7 +360,9 @@ status_main(Args) :-
     (   Args = [day|_]   -> print_day(Date, WD)
     ;   Args = [watch|_] -> status(Date, WD, Min), start_others(watch), start_clock(T)
     ;   status(Date, WD, Min), help, start_others(prompt),
-        thread_create(start_clock(T), _, [detached(true)]), prompt_loop
+        thread_create(start_clock(T), _, [detached(true)]),
+        message_queue_create(_, [alias(typed_events)]), thread_create(typed_worker, Worker),
+        prompt_loop, finish_typed(Worker)
     ).
 
 %% ---- Clock: T counts minutes. Minutes missed while asleep are caught up.
@@ -358,12 +372,17 @@ when(T, date(Y, M, D), WD, Min) :-
     S is T*60, stamp_date_time(S, date(Y, M, D, H, Mi, _, _, _, _), local),
     day_of_the_week(date(Y, M, D), WD), Min is H*60+Mi.
 
-start_clock(T) :- catch(daily(T), E, print_message(error, E)), clock(T).
+%% a thread that is stopped by quitting is not an error
+report('$aborted') :- !.
+report(unwind(_)) :- !.
+report(E) :- print_message(error, E).
+
+start_clock(T) :- catch(daily(T), E, report(E)), clock(T).
 
 clock(T0) :-
     get_time(S), Wait is 60.05 - (S - 60*floor(S/60)), sleep(Wait), now(T1),
     From is max(T0+1, T1-1440),
-    forall(between(From, T1, T), catch(minute(T), E, print_message(error, E))),
+    forall(between(From, T1, T), catch(minute(T), E, report(E))),
     T2 is max(T0, T1), clock(T2).
 
 minute(T) :-
@@ -383,33 +402,60 @@ hour_status(T, Date, Due) :-
 
 do_event(N, Item, Date, Min) :-
     (   item_count(Item, Name, C)
-    ->  print_event(N, Name, C), runs(N, C, K), breason_out(1, K, Name, event, Date, Min)
+    ->  print_event(N, Name, C), breason_event(N, Name, event, Date, Min)
     ;   no_count(Item)
     ).
+
+%% the shells, then the item. It always succeeds, so that later events still run if one fails.
+breason_event(N, Name, Kind, Date, Min) :-
+    with_mutex(files, item_plan(N, Name, Plan)), append(Needed, [[_, K]], Plan),
+    (   breason_shells(Needed, Name, Date, Min), breason_out(1, K, Name, Kind, Date, Min) -> true
+    ;   true
+    ).
+
+item_plan(N, Name, Plan) :-
+    needs(Ps), shells(Name, Ps, Shells), append(Shells, Items),
+    findall([I, C], ( member(I, Items), item_count(I, _, C) ), Cs), plan(N, Name, Cs, Ps, Plan).
+
+breason_shells([], _, _, _).
+breason_shells([[I, K]|Needed], Name, Date, Min) :-
+    breason_out(1, K, I, needed_by(Name), Date, Min), breason_shells(Needed, Name, Date, Min).
 
 %% breason_out(+I,+K,+Name,+Kind,+Date,+Min): runs I to K. It stops at a run that fails.
 
 breason_out(I, K, _, _, _, _) :- I > K, !.
 breason_out(I, K, Name, Kind, Date, Min) :-
+    breason_one(I, K, Name, Kind, Date, Min), I1 is I+1, breason_out(I1, K, Name, Kind, Date, Min).
+
+breason_one(I, K, Name, Kind, Date, Min) :-
     flush_output, bc12, bc12_breasonings(B), hd(B, H),
-    format("  ~w ~w of ~w: ~D breasonings = ~w breasoned out~n", [Name, I, K, B, H]),
-    with_mutex(files, log_fact('big_pedagogy1/private/breasoned.log', breasoned(Date, Min, Name, Kind, B))),
-    I1 is I+1, breason_out(I1, K, Name, Kind, Date, Min).
+    ( Kind = needed_by(For) -> format(string(Why), " (needed by ~w)", [For]) ; Why = "" ),
+    format("~N  ~w ~w of ~w: ~D breasonings = ~w breasoned out~w~n", [Name, I, K, B, H, Why]), flush_output,
+    with_mutex(files, log_fact('big_pedagogy1/private/breasoned.log', breasoned(Date, Min, Name, Kind, B))).
 
 %% The items in responsible.txt (that are not in today's schedule) are breasoned out once a day,
 %% as soon as the program is running. Any that were done earlier today are not done again.
 
 daily(T) :-
     when(T, Date, WD, Min),
-    with_mutex(files, findall(d(Name, I, K), daily_left(Date, WD, Name, I, K), Ds)),
+    with_mutex(files, findall(d(Name, I, K, R), daily_left(Date, WD, Name, I, K, R), Ds)),
     ( Ds == [] -> true ; format("~NBreasoning out today's daily items~n") ),
-    ( forall(member(d(Name, I, K), Ds), breason_out(I, K, Name, daily, Date, Min)) -> true ; true ),
+    ( forall(member(d(Name, I, K, R), Ds), daily_item(Name, I, K, R, Date, Min)) -> true ; true ),
     flush_output.
 
-daily_left(Date, WD, Name, I, K) :-
+%% the shells are breasoned out before each one of the item (each is Runs runs)
+daily_item(_, I, K, _, _, _) :- I > K, !.
+daily_item(Name, I, K, Runs, Date, Min) :-
+    (   (I-1) mod Runs =:= 0
+    ->  with_mutex(files, item_plan(1, Name, Plan)), append(Needed, [_], Plan), breason_shells(Needed, Name, Date, Min)
+    ;   true
+    ),
+    breason_one(I, K, Name, daily, Date, Min), I1 is I+1, daily_item(Name, I1, K, Runs, Date, Min).
+
+daily_left(Date, WD, Name, I, K, R) :-
     schedule(Es, _), usual(Es, Date, WD, Usual),
     log_facts('big_pedagogy1/private/breasoned.log', Fs),
-    member(ev(_, _, _, N, Name, _), Usual), item_count(Name, _, C), runs(N, C, K),
+    member(ev(_, _, _, N, Name, _), Usual), item_count(Name, _, C), runs(N, C, K), runs(1, C, R),
     findall(x, member(breasoned(Date, _, Name, daily, _), Fs), Done), length(Done, D),
     D < K, I is D+1.
 
@@ -442,7 +488,7 @@ breasoned_today(Date, B) :-
 
 :- dynamic others_now/3, others_list/2.
 
-start_others(Mode) :- thread_create(catch(others_main(Mode), E, print_message(error, E)), _, [detached(true)]).
+start_others(Mode) :- thread_create(catch(others_main(Mode), E, report(E)), _, [detached(true)]).
 
 others_main(Mode) :-
     js_bc12_path(P),
@@ -507,6 +553,7 @@ changed(Date, Min) :- save_schedule(Date, Min).
 
 item_count(Item, Name, C) :- counts(Cs), find_count(Item, Cs, Name, C), !.
 item_count(Item, Item, C) :- responsible(Rs), member([Item, _, Rel, _], Rs), counts(Cs), find_count(Rel, Cs, _, C), !.
+item_count(Item, Item, 1) :- word_tally(Item, _), !.   % any other dictionary word is 1 breasoning
 
 day_needs(Date, WD, Needs) :-
     schedule(Es, _), log_facts('big_pedagogy1/private/entries.log', Ens),
@@ -566,19 +613,20 @@ category(Name, Rs, Cat, Rel) :- ( member([Name, C, R, _], Rs) -> Cat = C, Rel = 
 
 books(W, S) :- tally_of(W, N), ( N > 0 -> hd(N, S) ; S = "-" ).
 
-print_event(N, Name, C) :- line(N, Name, C, S), writeln(S), print_shells(Name).
+print_event(N, Name, C) :- line(N, Name, C, S), writeln(S), print_shells(N, Name).
 
 no_count(Item) :- format("No count for ~w. To add one: count ~w 16000~n", [Item, Item]).
 
-print_shells(Item) :-
+print_shells(N, Item) :-
     needs(Ps), shells(Item, Ps, [_|Shells]),
     forall(nth1(K, Shells, L),
-           ( findall(A, ( member(I, L), ( item_count(I, _, C) -> true ; C = 1 ), format(atom(A), "~w ~D", [I, C]) ), As),
+           ( findall(A, ( member(I, L), needed_count(N, I, B), format(atom(A), "~w ~w ~D", [N, I, B]) ), As),
              atomic_list_concat(As, ', ', S), format("  shell ~w: ~w~n", [K, S]) )),
     (   Shells == [] -> true
-    ;   findall(C, ( member(L, [[Item]|Shells]), member(I, L), ( item_count(I, _, C) -> true ; C = 1 ) ), Cs),
-        sum_list(Cs, T), hd(T, HD), format("  one of each, all shells: ~D breasonings = ~w~n", [T, HD])
+    ;   findall(B, ( member(L, [[Item]|Shells]), member(I, L), needed_count(N, I, B) ), Bs),
+        sum_list(Bs, T), hd(T, HD), format("  with all shells: ~D breasonings = ~w~n", [T, HD])
     ).
+needed_count(N, I, B) :- ( item_count(I, _, C) -> true ; C = 1 ), B is N*C.
 
 print_day(Date, WD) :-
     day_needs(Date, WD, Needs),
@@ -592,28 +640,52 @@ print_day(Date, WD) :-
 
 help :-
     writeln("\nType any of these:"),
-    writeln("  meditation                 look up a count"),
-    writeln("  2 meditation               breason it out now"),
+    writeln("  meditation                 breason out 1 now, and what it needs"),
+    writeln("  2 meditation               breason out 2 now, and what they need"),
+    writeln("  2 meditation, 3 sales      several events at once"),
+    writeln("  sales pedagogy             1 of each now"),
     writeln("  1 PM 2 meditation          add it to the schedule (every day)"),
     writeln("  Monday 1 PM 1 essay        add it for one day of the week (or 28/12/26)"),
     writeln("  3 sales per day            a rate: per hour, per day or per week"),
     writeln("  count meditation 16000     change a count"),
     writeln("  time travel needs music    add a dependency (the next shell)"),
     writeln("  remove 2                   remove line 2 of the schedule"),
-    writeln("  status, day, schedule, saved, use 1, help, quit").
+    writeln("  status, day, schedule, saved, use 1, help, quit"),
+    writeln("Typed events are breasoned out in the background. quit waits for them.").
 
 prompt_loop :-
     format("~N> "), flush_output, read_line_to_string(user_input, L),
     (   L == end_of_file -> true
-    ;   tokens(L, Ts), Ts \== [], ( memberchk(Ts, [["quit"], ["exit"]]) -> true
-        ; catch(typed(Ts), E, print_message(error, E)), prompt_loop )
+    ;   tokens(L, Ts), memberchk(Ts, [["quit"], ["exit"]]) -> true
+    ;   split_string(L, ",", "", Parts),               % several events: 2 meditation, 3 sales
+        forall(( member(P, Parts), tokens(P, Ts1), Ts1 \== [] ),
+               ( catch(typed(Ts1), E, report(E)) -> true ; writeln("Not understood. Type help.") )),
+        prompt_loop
     ;   prompt_loop
     ), !.
 
 typed(Ts) :-
     retractall(entered(_, _, _, _)), with_mutex(files, command(Ts)),
-    ( retract(entered(N, Item, Date, Min)) -> do_event(N, Item, Date, Min) ; true ).
+    forall(retract(entered(N, Name, Date, Min)),
+           ( item_count(Name, _, C), print_event(N, Name, C), print_tally(Name),
+             thread_send_message(typed_events, event(N, Name, Date, Min)) )).
 :- dynamic entered/4.
+
+enter(N, Name, Date, Min) :-
+    log_fact('big_pedagogy1/private/entries.log', entry(Date, Min, N, Name)), assertz(entered(N, Name, Date, Min)).
+
+%% typed events wait in a queue, so that you can go on typing
+typed_worker :-
+    thread_get_message(typed_events, M),
+    (   M = event(N, Name, Date, Min)
+    ->  catch(breason_event(N, Name, event, Date, Min), E, report(E)), typed_worker
+    ;   true
+    ).
+finish_typed(Worker) :-
+    thread_send_message(typed_events, quit),
+    message_queue_property(typed_events, size(N)),
+    ( N > 1 -> writeln("Finishing the events that you typed. Ctrl-C stops them.") ; true ),
+    flush_output, thread_join(Worker, _).
 
 command(Ts) :- now(T), when(T, Date, WD, Min), command(Ts, Date, WD, Min), !, changed(Date, Min).
 
@@ -645,29 +717,25 @@ command(Ts, Date, _, Min) :-
     atomic_list_concat(Ts, ' ', A), parse_event(A, E), !, E = ev(Day, From, _, N, Item, Per),
     (   \+ item_count(Item, _, _) -> no_count(Item)
     ;   Day == every, From == none, Per == once
-    ->  item_count(Item, Name, _), log_fact('big_pedagogy1/private/entries.log', entry(Date, Min, N, Name)),
-        assertz(entered(N, Item, Date, Min))
+    ->  item_count(Item, Name, _), enter(N, Name, Date, Min)
     ;   add_to_schedule(E), event_text(E, S), format("Added to the schedule: ~w~n", [S]),
         item_count(Item, Name, C), print_event(N, Name, C)
     ).
-command(Ts, _, _, _) :- item_words(Ts, W), ( item_count(W, Name, _) -> print_item(Name) ; search(Ts) ).
+command(Ts, Date, _, Min) :-                     % words without a number are events too
+    item_words(Ts, W),
+    (   item_count(W, Name, _) -> enter(1, Name, Date, Min)
+    ;   member(T, Ts), string_code(1, T, C), between(0'0, 0'9, C) -> writeln("Not understood. Type help.")
+    ;   forall(member(T, Ts), ( atom_string(A, T), ( item_count(A, Name, _) -> enter(1, Name, Date, Min) ; no_count(A) ) ))
+    ).
 
 item_words(Ts, W) :- atomic_list_concat(Ts, ' ', W).
 
 print_events(Es) :- forall(nth1(N, Es, E), ( event_text(E, S), format("~w. ~w~n", [N, S]) )).
 
 print_item(I) :-
-    ( item_count(I, _, C) -> true ; C = 1 ), line(1, I, C, S), writeln(S), print_shells(I),
-    tally_of(I, N), ( N > 0 -> hd(N, HD), format("  in books and phil: ~D times = ~w~n", [N, HD]) ; true ).
+    ( item_count(I, _, C) -> true ; C = 1 ), line(1, I, C, S), writeln(S), print_shells(1, I), print_tally(I).
 
-%% several keywords: show every count, then the dictionary tally, that matches any of them
-
-search(Ts) :-
-    counts(Cs),
-    findall(X, ( member([X, _], Cs), member(T, Ts), string_length(T, L), L > 2, once(sub_atom(X, _, _, _, T)) ), Xs0),
-    findall(W, ( member(T, Ts), atom_string(W, T), once(word_tally(W, _)) ), Ws),
-    append(Xs0, Ws, Xs1), list_to_set(Xs1, Xs),
-    ( Xs == [] -> item_words(Ts, A), no_count(A) ; forall(member(X, Xs), print_item(X)) ).
+print_tally(I) :- tally_of(I, N), ( N > 0 -> hd(N, HD), format("  in books and phil: ~D times = ~w~n", [N, HD]) ; true ).
 
 %% ======== 4. Tally: how often each brdict1.txt word is in the Lucian Academy books and in
 %% phil files newer than the latest book
