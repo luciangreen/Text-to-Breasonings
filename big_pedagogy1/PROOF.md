@@ -30,6 +30,10 @@ Checked: lemmas `shares_add_up`, `shares_are_even`, `hours_are_24`, `hours_add_u
 
 Checked: `shells_no_repeats`, `shells_are_needed`, `shells_complete`.
 
+### What is breasoned out for an event
+
+`plan` takes the shells of the item, puts the furthest shell first and the item last, and gives each of them N times the runs for its count. So nothing is breasoned out before what it needs, unless items need each other in a circle; nothing in the shells is left out or listed twice; and everything is done in multiples of N. Checked: `plan_ends_with_item`, `plan_is_the_shells`, `plan_furthest_first`, `plan_in_multiples` and the plan pairs.
+
 ## 5. When and how many times bc12 is run
 
 `due_minutes` gives the minutes of the day at which an event is run. With `per hour` it gives one minute in each hour of the window: the start time, then the top of each of the other Len-1 hours, which are different hours because (Start+I) mod 24 is one-to-one for I < Len <= 24. With `per week` it gives 12 AM on Monday only. Otherwise it gives one minute. So no event is run twice for the same hour. Checked: `due_once_a_slot` and the due pairs.

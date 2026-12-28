@@ -113,48 +113,38 @@ io(hours(ev(weekday(1),930,1260,4,sales,day),4000,5), [0,0,0,0,0,0,0,0,0,0,0,0,0
 io(hours(ev(date(2027,6,11),690,1050,8,medicine,day),1,4), [0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,2,0,0,0,0,0,0]).
 io(hours(ev(every,120,420,2,meditation,hour),250,3), [0,0,500,500,500,500,500,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]).
 io(hours(ev(every,240,none,5,medicine,once),80,5), [0,0,0,0,400,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]).
-io(hours(ev(every,none,none,8,'body replacement',week),250,1), [11,12,12,12,12,12,12,12,12,12,11,12,12,12,12,12,12,12,12,12,12,11,12,12]).
-io(hours(ev(weekday(6),120,30,2,breasoning,hour),250,1), [500,0,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500]).
-io(hours(ev(every,none,none,4,meditation,week),250,7), [6,6,6,5,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6]).
-io(hours(ev(every,1050,510,3,meditation,once),16000,6), [3000,3000,3000,3000,3000,3000,3000,3000,3000,0,0,0,0,0,0,0,0,3000,3000,3000,3000,3000,3000,3000]).
-io(hours(ev(every,none,none,5,meditation,once),80,2), [16,17,17,16,17,17,16,17,17,16,17,17,16,17,17,16,17,17,16,17,17,16,17,17]).
-io(hours(ev(every,390,960,3,'time travel',hour),250,7), [0,0,0,0,0,0,750,750,750,750,750,750,750,750,750,750,0,0,0,0,0,0,0,0]).
-io(due(ev(every,30,none,9,sales,once),5), [30]).
-io(due(ev(weekday(4),1230,930,9,breasoning,day),4), [1230]).
+io(due(ev(every,none,none,8,'body replacement',week),3), []).
+io(due(ev(date(2027,7,29),30,none,5,meditation,once),5), [30]).
+io(due(ev(weekday(7),0,1050,7,'time travel',once),5), [0]).
+io(due(ev(weekday(6),210,none,5,meditation,once),2), [210]).
+io(due(ev(every,990,none,5,medicine,once),5), [990]).
+io(due(ev(date(2026,5,2),1380,none,4,essay,once),4), [1380]).
+io(due(ev(every,1230,930,9,breasoning,once),4), [1230]).
 io(due(ev(every,none,none,5,'body replacement',week),2), []).
 io(due(ev(date(2027,7,12),none,none,3,meditation,once),1), [0]).
 io(due(ev(date(2026,2,22),none,none,9,'body replacement',hour),3), [0,60,120,180,240,300,360,420,480,540,600,660,720,780,840,900,960,1020,1080,1140,1200,1260,1320,1380]).
 io(due(ev(every,none,none,4,'body replacement',week),3), []).
 io(due(ev(every,840,690,6,essay,once),3), [840]).
-io(due(ev(weekday(3),330,720,2,medicine,once),3), [330]).
-io(due(ev(every,none,none,4,sales,week),5), []).
-io(due(ev(weekday(7),750,none,7,meditation,once),3), [750]).
-io(due(ev(every,990,none,3,'body replacement',hour),6), [990]).
-io(due(ev(every,none,none,7,breasoning,week),3), []).
 io(runs(2,16000), 2).
 io(runs(1,16000), 1).
 io(runs(1,80), 1).
 io(runs(3,80), 3).
 io(runs(1,16001), 2).
 io(runs(2,32000), 4).
-io(runs(16,19591), 32).
-io(runs(10,81096), 60).
-io(runs(5,5740), 5).
-io(runs(17,82226), 102).
+io(runs(8,4516), 8).
+io(runs(10,28557), 20).
+io(runs(12,23981), 24).
+io(runs(1,43953), 3).
 io(rows("[[,box],[a,1.5,0]]"), [['',box],[a,1.5,0]]).
 io(rows("[[bot, 200*80]]"), [[bot,16000]]).
-io(rows("[[body replacement,16566], [sales,17163], [breasoning,16528]]"), [['body replacement',16566],[sales,17163],[breasoning,16528]]).
+io(rows("[[meditation,15554],[time travel,16475],[body replacement,6586]]"), [[meditation,15554],['time travel',16475],['body replacement',6586]]).
+io(rows("[[breasoning,163], [meditation,8657], [breasoning,2942], [sales,13092]]"), [[breasoning,163],[meditation,8657],[breasoning,2942],[sales,13092]]).
 io(rows("[]"), []).
-io(rows("[[breasoning,7535],[meditation,1022],[meditation,4362],[body replacement,11820]]"), [[breasoning,7535],[meditation,1022],[meditation,4362],['body replacement',11820]]).
-io(rows("[[breasoning,14792], [essay,1664], [body replacement,618]]"), [[breasoning,14792],[essay,1664],['body replacement',618]]).
-io(rows("[[body replacement,8014], [medicine,8644], [meditation,14974], [breasoning,2298]]"), [['body replacement',8014],[medicine,8644],[meditation,14974],[breasoning,2298]]).
-io(rows("[[essay,3013],\n[body replacement,17236],\n[meditation,15528],\n[time travel,2440]]"), [[essay,3013],['body replacement',17236],[meditation,15528],['time travel',2440]]).
-io(rows("[[body replacement,6725]]"), [['body replacement',6725]]).
-io(rows("[[medicine,12536],[meditation,15697],[body replacement,9415]]"), [[medicine,12536],[meditation,15697],['body replacement',9415]]).
-io(rows("[[body replacement,6498], [meditation,19652], [sales,10872], [time travel,9976]]"), [['body replacement',6498],[meditation,19652],[sales,10872],['time travel',9976]]).
-io(rows("[[sales,409], [medicine,1988], [medicine,8808], [body replacement,3262]]"), [[sales,409],[medicine,1988],[medicine,8808],['body replacement',3262]]).
-io(rows("[[body replacement,16044]]"), [['body replacement',16044]]).
-io(rows("[[time travel,15227],\n[medicine,15282],\n[breasoning,3884],\n[essay,6530]]"), [['time travel',15227],[medicine,15282],[breasoning,3884],[essay,6530]]).
+io(rows("[[body replacement,7629], [meditation,19189]]"), [['body replacement',7629],[meditation,19189]]).
+io(rows("[[body replacement,19549]]"), [['body replacement',19549]]).
+io(rows("[[body replacement,16194], [sales,9312]]"), [['body replacement',16194],[sales,9312]]).
+io(rows("[[body replacement,4744],[meditation,16810],[body replacement,14066],[body replacement,16566]]"), [['body replacement',4744],[meditation,16810],['body replacement',14066],['body replacement',16566]]).
+io(rows("[[breasoning,16528],[essay,527],[breasoning,19139],[breasoning,7535]]"), [[breasoning,16528],[essay,527],[breasoning,19139],[breasoning,7535]]).
 io(count(sales,[[sales,80],[meditation,16000],[bot,16000],[customer,4000]]), 80).
 io(count(sale,[[sales,80],[meditation,16000],[bot,16000],[customer,4000]]), 80).
 io(count(bot,[[sales,80],[meditation,16000],[bot,16000],[customer,4000]]), 16000).
@@ -163,41 +153,51 @@ io(count(customers,[[sales,80],[meditation,16000],[bot,16000],[customer,4000]]),
 io(count(meditation,[[sales,80],[meditation,16000],[bot,16000],[customer,4000]]), 16000).
 io(count(zebra,[[sales,80],[meditation,16000],[bot,16000],[customer,4000]]), none).
 io(count(sal,[[sales,80],[meditation,16000],[bot,16000],[customer,4000]]), none).
-io(line(3,medicine,1), "3 medicine = 3 breasonings = under 0.1 HD").
-io(line(10,medicine,1), "10 medicine = 10 breasonings = 0.1 HD").
-io(line(17,medicine,85), "17 medicine = 1,445 breasonings = 18 HD").
-io(line(13,sales,80), "13 sales = 1,040 breasonings = 13 HD").
-io(line(3,essay,1), "3 essay = 3 breasonings = under 0.1 HD").
-io(line(5,'body replacement',4000), "5 body replacement = 20,000 breasonings = 250 HD").
-io(line(9,'time travel',80), "9 time travel = 720 breasonings = 9 HD").
-io(line(20,breasoning,16000), "20 breasoning = 320,000 breasonings = 4,000 HD").
-io(line(17,'time travel',1), "17 time travel = 17 breasonings = 0.2 HD").
-io(line(12,sales,250), "12 sales = 3,000 breasonings = 37.5 HD").
-io(line(16,medicine,1), "16 medicine = 16 breasonings = 0.2 HD").
-io(line(6,meditation,250), "6 meditation = 1,500 breasonings = 18.7 HD").
-io(shells(a,[[d,c],[f,b],[a,c],[c,d]]), [[a],[c],[d]]).
-io(shells(a,[[b,f]]), [[a]]).
+io(line(1,meditation,80), "1 meditation = 80 breasonings = 1 HD").
+io(line(12,meditation,250), "12 meditation = 3,000 breasonings = 37.5 HD").
+io(line(15,essay,1), "15 essay = 15 breasonings = 0.1 HD").
+io(line(1,'body replacement',4000), "1 body replacement = 4,000 breasonings = 50 HD").
+io(line(8,medicine,85), "8 medicine = 680 breasonings = 8.5 HD").
+io(line(1,medicine,1), "1 medicine = 1 breasonings = under 0.1 HD").
+io(line(17,essay,1), "17 essay = 17 breasonings = 0.2 HD").
+io(line(17,meditation,16000), "17 meditation = 272,000 breasonings = 3,400 HD").
+io(line(16,'time travel',1), "16 time travel = 16 breasonings = 0.2 HD").
+io(line(9,sales,16000), "9 sales = 144,000 breasonings = 1,800 HD").
+io(line(7,sales,16000), "7 sales = 112,000 breasonings = 1,400 HD").
+io(line(15,medicine,250), "15 medicine = 3,750 breasonings = 46.8 HD").
+io(shells(a,[[d,f]]), [[a]]).
+io(shells(a,[[a,e],[f,f],[b,a],[e,b]]), [[a],[e],[b]]).
+io(shells(a,[[c,f],[f,f],[c,e],[e,b],[a,d]]), [[a],[d]]).
 io(shells(a,[]), [[a]]).
-io(shells(a,[[c,c],[a,d],[d,e],[a,c]]), [[a],[d,c],[e]]).
-io(shells(a,[[c,a],[a,f],[c,f],[b,b],[c,d]]), [[a],[f]]).
-io(shells(a,[[c,b],[c,d],[a,f],[d,e],[e,b],[f,a],[d,d]]), [[a],[f]]).
-io(shells(a,[[b,f],[c,d],[a,e],[b,b],[d,d],[c,c],[f,f],[f,c]]), [[a],[e]]).
-io(shells(a,[[f,b],[c,d],[e,f],[d,a],[b,f],[b,a]]), [[a]]).
-io(shells(a,[[e,d],[e,b],[d,c]]), [[a]]).
-io(shells(a,[[d,b],[e,b],[b,a],[b,c],[e,a],[c,b],[c,c]]), [[a]]).
-io(shells(a,[[b,a],[f,d],[d,d],[f,e],[b,d],[c,c],[a,d],[c,e],[c,b]]), [[a],[d]]).
-io(shells(a,[[e,f],[b,a],[c,b],[d,d],[f,d],[d,c],[a,b],[a,d]]), [[a],[b,d],[c]]).
-io(shells(a,[[e,d],[a,a],[d,e],[d,d],[b,a],[b,b],[b,e]]), [[a]]).
-io(shells(a,[[f,f]]), [[a]]).
-io(turn(32,[meditation,essay,breasoning,'body replacement']), meditation).
-io(turn(165,[essay,meditation]), meditation).
-io(turn(135,[sales,'body replacement','time travel']), sales).
-io(turn(76,['body replacement',meditation,breasoning,essay]), 'body replacement').
-io(others([essay,sales,medicine,'time travel',meditation],[meditation,breasoning,essay,'time travel']), [sales,medicine]).
-io(others(['time travel',breasoning,sales,medicine],[sales,essay,breasoning,meditation]), ['time travel',medicine]).
-io(others(['body replacement',breasoning,'time travel',meditation],[]), ['body replacement',breasoning,'time travel',meditation]).
-io(others([medicine,'body replacement'],[medicine,meditation,'time travel',sales,essay]), ['body replacement']).
-io(tally("the, Meditation box. box\nthe\nbot the1",[bot]), [[bot,1]]).
-io(tally("bot. bot, Meditation, the. sales1Meditation1bot, Meditation\n",[unused]), []).
-io(tally("Meditation bot heart, ",[sales,unused,heart,bot]), [[bot,1],[heart,1]]).
-io(tally("box. box sales, the, bot1box\nsales. box\n",[meditation,heart,sales]), [[sales,2]]).
+io(shells(a,[[c,f],[a,f],[b,f],[d,c],[f,e],[c,d],[d,d]]), [[a],[f],[e]]).
+io(shells(a,[[e,b]]), [[a]]).
+io(shells(a,[[a,d],[a,c],[d,a],[e,d]]), [[a],[d,c]]).
+io(shells(a,[[d,b],[b,a],[e,a],[b,f]]), [[a]]).
+io(turn(180,['time travel',breasoning,sales,'body replacement',meditation]), 'time travel').
+io(turn(100,[sales,medicine,'body replacement']), medicine).
+io(turn(0,[sales]), sales).
+io(turn(186,['body replacement',medicine,breasoning,'time travel']), breasoning).
+io(others([medicine,'time travel'],['time travel',meditation,breasoning]), [medicine]).
+io(others(['time travel'],[breasoning,medicine]), ['time travel']).
+io(others([sales],[meditation,'body replacement','time travel',essay,sales]), [sales]).
+io(others([medicine],[breasoning,essay,meditation]), [medicine]).
+io(plan(3,a,[[c,16000],[d,16000]],[[d,c],[a,c],[a,a],[f,c],[f,b]]), [[c,3],[a,3]]).
+io(plan(3,a,[[b,16000],[c,40000],[d,40000],[a,16000],[e,16000]],[[a,f],[d,e],[e,b],[f,a],[d,d]]), [[f,3],[a,3]]).
+io(plan(5,a,[[e,16000],[d,80],[a,16000],[f,40000]],[[f,f],[f,c],[d,f],[b,c]]), [[a,5]]).
+io(plan(5,a,[[b,16000],[a,16000]],[[d,c],[d,d],[b,e]]), [[a,5]]).
+io(plan(4,a,[[c,80],[e,40000],[b,40000]],[[c,b]]), [[a,4]]).
+io(plan(1,a,[[b,40000],[d,40000],[e,16000]],[[b,d],[c,c],[a,d],[c,e],[c,b],[f,e],[e,f],[b,a]]), [[d,3],[a,1]]).
+io(plan(2,a,[[d,40000],[a,16000],[e,80],[b,16000],[c,16000]],[[a,d],[f,d]]), [[d,6],[a,2]]).
+io(plan(3,a,[[b,80],[c,80],[d,80]],[[f,a],[f,f],[f,d],[a,e],[a,a],[b,b],[e,a]]), [[e,3],[a,3]]).
+io(plan(4,a,[[b,16000],[e,80],[f,80],[a,16000],[d,40000]],[[e,b],[d,c],[b,e],[a,a],[e,c],[c,f],[b,d]]), [[a,4]]).
+io(plan(5,a,[[d,40000],[c,16000],[b,40000],[f,16000],[a,80],[e,16000]],[[c,b]]), [[a,5]]).
+io(plan(2,a,[[c,16000],[b,40000]],[[b,d]]), [[a,2]]).
+io(plan(4,a,[[f,80],[a,16000],[b,80],[d,16000]],[[c,a],[e,d],[e,b],[b,d]]), [[a,4]]).
+io(tally("box ",[heart,unused]), []).
+io(tally("the sales, the, bot1box\nsales. box\nthe. Meditation, sales sales. sales. ",[sales,bot,heart,meditation]), [[bot,1],[meditation,1],[sales,5]]).
+io(tally("the\nsales box\nbot. heart\nbot. the\nsales\nbot\nsales\nsales\nsales the, ",[unused]), []).
+io(tally("the. the1sales. box. the. sales1",[sales]), [[sales,2]]).
+io(tally("bot Meditation\nMeditation. Meditation\nbot\nbot box. box, heart, the. Meditation. heart heart, Meditation, ",[heart,sales]), [[heart,3]]).
+io(tally("sales\nheart1the, Meditation sales. heart bot Meditation\nbox\nbot, bot\n",[unused,bot,meditation,sales]), [[bot,3],[meditation,2],[sales,2]]).
+io(tally("the. the1the. the. bot\nbot, bot, bot. heart, the Meditation. bot1heart, ",[heart]), [[heart,2]]).
+io(tally("sales ",[bot,heart,unused,sales]), [[sales,1]]).
