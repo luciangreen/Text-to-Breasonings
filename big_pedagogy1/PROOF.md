@@ -36,6 +36,10 @@ Checked: `shells_no_repeats`, `shells_are_needed`, `shells_complete`.
 
 One `bc12` is 16,000 breasonings. `runs` gives each of the N its own ceil(Count/16000) runs. That is the least whole number of runs R with 16000R >= Count, so the runs are enough and none is spare. With a count of 16,000 it is exactly one run each. Checked: `runs_are_enough`, `no_run_too_many` and the runs pairs.
 
+### Each second for other breasonings
+
+`others` keeps only items that are not needed today (or keeps them all if that would leave none), and `turn` gives second I to item I mod N, so N items each get one second in every N. Checked: `others_are_other`, `turn_is_an_item` and their pairs.
+
 ## 6. Tally
 
 The words are sorted, so equal words are next to each other, and `run_of` counts each group once. Only words in the dictionary are kept. Checked: `tally_in_dictionary` and the tally pairs.
